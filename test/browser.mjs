@@ -1,3 +1,4 @@
+import { hosted } from "./hosted-browser.mjs";
 import { chromium } from "playwright";
 import { start } from "../scripts/local.mjs";
 import assert from "node:assert/strict";
@@ -25,35 +26,98 @@ try {
   await g.fill("#text", "Is having a *record* enough?");
   await g.click("#send");
   await h.waitForSelector("article em");
-  assert.equal(await h.innerText("#ask"), "Ask Addi ↗");
-  assert.equal(await g.innerText("#ask"), "Ask my assistant ↗");
+  async function add(owner, peer, name, mcp = false) {
+    await owner.click("#adding summary");
+    await owner.fill("#name", name);
+    await owner.fill("#destination", mcp ? "Local model" : "Codex");
+    if (mcp) await owner.check("#mcp");
+    await owner.click("#add button");
+    await peer.getByRole("button", { name: "Allow", exact: true }).click();
+    await owner
+      .locator("#choose option")
+      .filter({ hasText: name })
+      .waitFor({ state: "attached" });
+  }
+  await add(h, g, "Addi");
+  await add(h, g, "Scout", true);
+  await add(g, h, "Reader", true);
   await g.click("#ask");
+  await g.click("#approve");
+  await g.waitForSelector("#connection");
+  assert((await g.inputValue("#settings")).includes("mcp.mjs"));
+  await g.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (value) => (window.copiedFixture = value) },
+    }),
+  );
+  await g.fill("#question", "private-draft");
   const prompt = await g.inputValue("#packet");
+  await g.click("#copy");
+  await g.getByText(/Copied. Paste/).waitFor();
+  assert.equal(await g.evaluate(() => window.copiedFixture), prompt);
+  assert(!(await h.innerText("body")).includes("private-draft"));
   assert(prompt.includes("**history**") && prompt.includes("*record*"));
   await h.fill("#text", "A new thought.");
   await h.click("#send");
-  await g.getByText(/New messages arrived/).waitFor();
+  await g.getByText(/Newer messages/).waitFor();
   assert.equal(await g.inputValue("#packet"), prompt);
   await g.fill("#answer", "**A question** about the record.");
+  assert(await g.isDisabled("#publish"));
+  await g.check("#seen");
   await g.click("#publish");
   await h.waitForSelector(".guest-assistant");
   await h.click("#ask");
+  await h.fill("#from", "2");
+  await h.click("#approve");
+  await h.waitForSelector("#answer");
+  assert(!(await h.inputValue("#packet")).includes("**history**"));
+  await h.check("#edited");
   await h.fill("#answer", "A *different* question.");
   await h.click("#publish");
   await g.waitForSelector(".host-assistant");
   assert(await g.evaluate(() => document.body.scrollWidth <= innerWidth));
   await h.screenshot({ path: "dist/host.png", fullPage: true });
   await g.screenshot({ path: "dist/guest.png", fullPage: true });
+  await h.selectOption("#choose", { label: "Scout" });
+  await h.click("#ask");
+  assert.equal(await h.inputValue("#from"), "1");
+  await h.click("#approve");
+  await h.waitForSelector("#connection");
+  await g
+    .locator("#profiles > div")
+    .filter({ hasText: "Scout" })
+    .getByText("Revoke")
+    .click();
+  await h.waitForSelector("dialog", { state: "hidden" });
+  assert.equal(await h.inputValue("#settings"), "");
+  await h.click("#ask");
+  assert.equal(await h.inputValue("#from"), "5");
+  await h.press("#from", "Escape");
   await g.click("#ask");
+  await g.click("#approve");
+  await g.waitForSelector("#answer");
   h.once("dialog", (d) => d.accept());
   await h.click("#close");
   await g.getByText("Room closed").waitFor();
   assert.equal(await g.locator("article").count(), 0);
   assert.equal(await g.inputValue("#packet"), "");
+  await Promise.all([g.reload(), h.reload()]);
+  await g.waitForSelector("#subject");
+  await h.fill("#guest", await g.innerText("#subject"));
+  await h.check("#offer");
+  await h.click("#setup button");
+  await g.click("#join");
+  await g.fill("#text", "Just us.");
+  await g.press("#text", "Enter");
+  await h.getByText("Just us.").waitFor();
+  assert(!(await h.isVisible("#ask")) && !(await g.isVisible("#context")));
   assert.deepEqual(errors, []);
   console.log(
     "Two contexts passed. Consent, independent handoff, frozen text, attribution, mobile layout, close and revocation verified.",
   );
+  await h.close();
+  await g.close();
+  await hosted(browser);
 } finally {
   await browser.close();
   server.close();

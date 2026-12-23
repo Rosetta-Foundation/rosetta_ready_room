@@ -1,5 +1,5 @@
 import { signIn, finish, signOut } from "./auth.js";
-import { names, packet } from "./prompt.js";
+import { names, packet, speaker, elapsed } from "./prompt.js";
 import { render } from "./format.js";
 const $ = (id) => document.getElementById(id);
 const visible = (id, show) => ($(id).hidden = !show);
@@ -19,6 +19,16 @@ let config,
 const dialog = $("handoff");
 function clearSelection() {
   selection = null;
+  $("preview").replaceChildren();
+  $("recent").replaceChildren();
+  $("settings").value =
+    $("key").textContent =
+    $("assistant").textContent =
+    $("route").textContent =
+    $("until").textContent =
+      "";
+  $("seen").checked = $("edited").checked = false;
+  if (retry?.op === "share") retry = null;
   for (const id of ["packet", "answer", "question"]) $(id).value = "";
   $("copied").textContent = $("change").textContent = "";
 }
@@ -28,6 +38,11 @@ function stop(message) {
   if (dialog.open) dialog.close();
   clearSelection();
   $("thread").replaceChildren();
+  visible("context", false);
+  $("profiles").replaceChildren();
+  $("choose").replaceChildren();
+  $("add").reset();
+  $("ask").textContent = "Ask";
   $("text").value = "";
   $("guest").value = "";
   $("subject").textContent = $("notice").textContent = "";
@@ -41,6 +56,7 @@ function stop(message) {
     "join",
     "setup",
     "subject",
+    "copyId",
     "consent",
     "close",
     "leave",
@@ -72,9 +88,21 @@ function lineView(line, number) {
     (line.gapMs === null
       ? ""
       : " · " + Math.round(line.gapMs / 1000) + "s since prior post");
-  body.append(node("strong", names[line.role]), time);
+  time.append(
+    " · " + elapsed(line.gapMs) + (line.gapMs === null ? "" : " later"),
+  );
+  body.append(node("strong", speaker(line)), time);
   if (line.through)
-    body.append(node("p", "Reviewed through message " + line.through));
+    body.append(
+      node(
+        "p",
+        "Reviewed #" +
+          (line.from ?? 1) +
+          "–" +
+          line.through +
+          (line.edited ? " · Edited by sender" : ""),
+      ),
+    );
   body.append(render(line.text));
   return row;
 }
@@ -82,7 +110,12 @@ function display(room) {
   if (stopped) return;
   if (room.status === "closed" || (current?.id && room.id !== current.id))
     return stop("Room closed");
-  if (room.id && current?.version === room.version) return;
+  if (
+    room.id &&
+    current?.version === room.version &&
+    JSON.stringify(current.profiles) === JSON.stringify(room.profiles)
+  )
+    return;
   const old = current;
   current = room;
   const active = room.status === "active",
@@ -93,6 +126,7 @@ function display(room) {
   visible("leave", active && !host);
   visible("setup", room.status === "setup");
   visible("subject", room.status === "waiting");
+  visible("copyId", room.status === "waiting");
   visible("join", room.status === "consent");
   visible("consent", room.status === "consent" && room.assistants);
   $("identity").textContent = room.role
@@ -132,8 +166,7 @@ function display(room) {
       hour: "2-digit",
       minute: "2-digit",
     });
-  $("ask").textContent = host ? "Ask Addi ↗" : "Ask my assistant ↗";
-  $("ask").disabled = !room.assistants || !room.lines.length;
+  controls(room);
   $("count").textContent = !room.assistants
     ? "Human chat only"
     : room.lines.length
@@ -148,9 +181,7 @@ function display(room) {
   for (const line of room.lines.slice(old?.lines?.length ?? 0))
     thread.append(lineView(line, thread.childElementCount + 1));
   if (follow) thread.scrollTop = thread.scrollHeight;
-  if (selection && selection.version !== room.version)
-    $("change").textContent =
-      "New messages arrived after this selection. Review them in the room before posting.";
+  updateReview();
 }
 async function send(op, extra = {}) {
   const reading = op === "view";
@@ -180,7 +211,7 @@ async function send(op, extra = {}) {
       }),
     });
     if (stopped || (reading && (before !== current || locked))) return false;
-    if (res.status === 401 || res.status === 403) {
+    if (res.status === 401 || (res.status === 403 && reading)) {
       stop("Access ended");
       return false;
     }
@@ -206,6 +237,7 @@ async function send(op, extra = {}) {
       locked = false;
       for (const id of ["publish", "send", "join", "close", "leave"])
         $(id).disabled = false;
+      if (selection) updateReview();
     }
   }
 }
@@ -213,15 +245,23 @@ async function post(op, id) {
   if (locked) return;
   const text = $(id).value;
   if (!text.trim()) return;
-  const through = op === "share" ? selection.lines.length : undefined;
+  const extras =
+    op === "share"
+      ? {
+          profile: selection.profile,
+          selection: selection.grant,
+          edited: $("edited").checked,
+        }
+      : {};
   if (
     !retry ||
     retry.text !== text ||
     retry.op !== op ||
-    retry.through !== through
+    retry.selection !== extras.selection ||
+    retry.edited !== extras.edited
   )
-    retry = { request: crypto.randomUUID(), op, text, through };
-  if (await send(op, retry)) {
+    retry = { request: crypto.randomUUID(), op, text, ...extras };
+  if (await send(op, { ...retry, seen: selection?.seen })) {
     retry = null;
     if ($(id).value === text) $(id).value = "";
     if (op === "share") dialog.close();
@@ -254,39 +294,314 @@ for (const op of ["close", "leave"])
     if (confirm("End the session for both people and clear the room?"))
       send(op);
   };
+$("copyId").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("subject").textContent);
+    $("notice").textContent =
+      "Account ID copied. Share it directly with the host.";
+  } catch {
+    $("notice").textContent = "Select the account ID and copy it manually.";
+  }
+};
+$("jump").onclick = () => {
+  $("context").scrollIntoView({ block: "center" });
+};
+function describe(p) {
+  return [
+    p.destination,
+    p.existing ? "Existing conversation" : "New conversation",
+    p.mcp ? "Manual or local MCP" : "Manual",
+  ].join(" · ");
+}
+function controls(room) {
+  visible("context", room.assistants);
+  visible("local-mcp", !!config.local);
+  const profiles = room.profiles ?? [];
+  const pending = profiles.some((p) => !p.approved && p.owner !== room.role);
+  visible("jump", room.assistants && (pending || profiles.length === 0));
+  $("jump").textContent = pending
+    ? "Review an assistant request ↓"
+    : "Add an assistant ↓";
+  const mine = profiles.filter((p) => p.approved && p.owner === room.role);
+  visible("consult", mine.length > 0);
+  const choice = $("choose").value;
+  const selected = mine.find((p) => p.id === choice) ?? mine[0];
+  $("choose").replaceChildren(
+    ...mine.map((p) => new Option(p.name, p.id, false, p === selected)),
+  );
+  visible("choose", mine.length > 1);
+  $("choose").onchange = () => controls(current);
+  $("ask").disabled = !room.lines.length;
+  $("ask").textContent = selected
+    ? (selected.selection ? "Resume " : "Ask ") + selected.name + " ↗"
+    : "Ask";
+  $("profiles").replaceChildren(
+    ...profiles.map((p) => {
+      const own = room.role === p.owner;
+      const box = node("div", ""),
+        actions = node("div", "");
+      actions.className = "actions";
+      const action = (op, label, kind) => {
+        const btn = node("button", label);
+        btn.className = kind;
+        btn.onclick = () => send(op, { profile: p.id });
+        actions.append(btn);
+      };
+      if (!own && !p.approved) action("allow", "Allow", "");
+      action(
+        "remove",
+        own ? "Remove" : p.approved ? "Revoke" : "Decline",
+        "quiet",
+      );
+      box.append(
+        node("strong", p.name + " · " + (own ? "Yours" : names[p.owner])),
+        node("p", describe(p)),
+        node(
+          "p",
+          p.approved
+            ? p.progress
+              ? "Reviewed through #" + p.progress
+              : "Approved"
+            : own
+              ? "Awaiting approval"
+              : "Approval requested",
+        ),
+        actions,
+      );
+      return box;
+    }),
+  );
+}
+$("add").onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $("name").value.trim(),
+    destination = $("destination").value.trim();
+  if (
+    ![name, destination].every((v) =>
+      /^[\p{L}\p{N}][\p{L}\p{N} ._+()-]{0,39}$/u.test(v),
+    )
+  ) {
+    $("notice").textContent =
+      "Use a name and app starting with a letter or number. Omit links and special characters.";
+    return;
+  }
+  if (
+    await send("add", {
+      name,
+      destination,
+      existing: $("existing").checked,
+      mcp: $("mcp").checked,
+    })
+  ) {
+    $("add").reset();
+    $("adding").open = false;
+  }
+};
+$("withdraw").onclick = () => {
+  if (
+    confirm(
+      "Turn off all assistant sharing for the rest of this session? People can still chat.",
+    )
+  )
+    send("withdraw");
+};
+function excerpt(lines, start, end) {
+  return lines.slice(start - 1, end).map((l, i) => {
+    const row = node("p", "");
+    row.append(
+      node(
+        "b",
+        "#" +
+          (start + i) +
+          " · " +
+          speaker(l) +
+          " · " +
+          new Date(l.at).toLocaleTimeString() +
+          " · " +
+          elapsed(l.gapMs) +
+          "\n",
+      ),
+      l.text,
+    );
+    return row;
+  });
+}
+function preview() {
+  if (!selection || selection.grant) return;
+  const from = $("from").valueAsNumber,
+    through = $("through").valueAsNumber;
+  const valid =
+    $("from").validity.valid && $("through").validity.valid && from <= through;
+  $("approve").disabled = !valid;
+  $("preview").replaceChildren(
+    ...(valid
+      ? excerpt(selection.lines, from, through)
+      : [node("p", "Choose a valid message range.")]),
+  );
+  selection.from = from;
+  selection.through = through;
+  updateReview();
+}
+function updateReview() {
+  if (!selection) return;
+  const p = current.profiles.find(
+    (p) => p.id === selection.profile && p.approved,
+  );
+  if (!p || (selection.grant && p.selection?.id !== selection.grant)) {
+    dialog.close();
+    clearSelection();
+    return;
+  }
+  const changed = current.lines.length > selection.through;
+  visible("newer", changed && !!selection.grant);
+  if (changed && selection.grant) {
+    if (selection.seen !== current.lines.length) $("seen").checked = false;
+    $("change").textContent = "Newer messages are outside this selection.";
+    if (
+      selection.seen !== current.lines.length ||
+      !$("recent").childElementCount
+    )
+      $("recent").replaceChildren(
+        ...excerpt(current.lines, selection.through + 1, current.lines.length),
+      );
+  }
+  selection.seen = current.lines.length;
+  $("publish").disabled =
+    locked ||
+    !selection.grant ||
+    (changed && !$("seen").checked) ||
+    !$("answer").value.trim();
+}
+function approved(p) {
+  const s = p.selection;
+  selection.grant = s.id;
+  $("from").disabled = $("through").disabled = true;
+  visible("approve", false);
+  visible("warning", false);
+  visible("approved", true);
+  visible("publish", true);
+  $("until").textContent =
+    "Approved through #" +
+    s.through +
+    " · Ends " +
+    new Date(s.expiresAt).toLocaleTimeString();
+  visible("connection", !!p.connection);
+  if (p.connection) {
+    $("key").textContent = s.id;
+    $("settings").value = JSON.stringify(p.connection, null, 2);
+  } else if (p.mcp)
+    $("copied").textContent =
+      "Local connector unavailable. You can still copy the prompt for this destination.";
+  $("question").oninput();
+  updateReview();
+}
 $("ask").onclick = () => {
-  selection = current;
-  $("assistant").textContent =
-    current.role === "host" ? "Ask Addi" : "Ask my assistant";
+  if (locked) return;
+  const p = current.profiles.find(
+    (p) => p.id === $("choose").value && p.owner === current.role && p.approved,
+  );
+  if (!p) return;
+  clearSelection();
+  selection = { profile: p.id, lines: current.lines, role: current.role };
+  $("assistant").textContent = "Ask " + p.name;
+  $("route").textContent =
+    describe(p) +
+    ". Use this destination only. Your plan or provider may charge for use.";
+  $("from").max = $("through").max = current.lines.length;
+  $("from").value =
+    p.selection?.from ??
+    (p.progress < current.lines.length ? p.progress + 1 : 1);
+  $("through").value = p.selection?.through ?? current.lines.length;
+  $("from").disabled = $("through").disabled = false;
   $("question").value =
     "What is the most important question I should consider here?";
-  $("question").oninput();
   visible("share", !!navigator.share);
+  visible("approved", false);
+  visible("publish", false);
+  visible("approve", true);
+  visible("warning", true);
+  $("connection").open = false;
+  preview();
+  if (p.selection) approved(p);
   dialog.showModal();
+  dialog.scrollTop = 0;
 };
-$("question").oninput = () =>
-  ($("packet").value = packet(selection, $("question").value));
+$("from").oninput = $("through").oninput = preview;
+$("seen").onchange = $("answer").oninput = () => {
+  if (!locked) updateReview();
+};
+$("approve").onclick = async () => {
+  if (!selection || locked) return;
+  const { profile, from, through } = selection;
+  $("from").disabled = $("through").disabled = true;
+  const ok = await send("select", { profile, from, through });
+  if (!selection) return;
+  const p = current.profiles.find((p) => p.id === profile);
+  if (ok && p?.selection) approved(p);
+  else $("from").disabled = $("through").disabled = false;
+};
+$("question").oninput = () => {
+  if (selection?.grant)
+    $("packet").value = packet(selection, $("question").value);
+};
+async function authorized() {
+  const key = selection?.grant;
+  if (polling) {
+    $("copied").textContent = "Refreshing the room. Try again shortly.";
+    return false;
+  }
+  return (
+    key &&
+    (await send("view")) &&
+    selection?.grant === key &&
+    !!$("packet").value
+  );
+}
 $("copy").onclick = async () => {
   try {
+    if (!(await authorized())) return;
     await navigator.clipboard.writeText($("packet").value);
     $("copied").textContent =
       "Copied. Paste into your own assistant, then review its answer here.";
   } catch {
+    $("packet").closest("details").open = true;
     $("packet").select();
     $("copied").textContent = "Copy the selected text to your own assistant.";
   }
 };
 $("share").onclick = async () => {
   try {
+    if (!(await authorized())) return;
     await navigator.share({ text: $("packet").value });
   } catch (e) {
     if (e.name !== "AbortError")
       $("copied").textContent = "Use Copy prompt instead.";
   }
 };
-$("cancel").onclick = () => dialog.close();
-dialog.onclose = clearSelection;
-$("publish").onclick = () => post("share", "answer");
+$("cancel").onclick = async () => {
+  if (locked || !selection) return;
+  if (
+    !selection.grant ||
+    (await send("cancel", {
+      profile: selection.profile,
+      selection: selection.grant,
+    }))
+  )
+    dialog.close();
+  else if (selection)
+    $("copied").textContent =
+      "Could not confirm cancellation. Reconnect and retry. Access expires automatically.";
+};
+dialog.oncancel = (e) => {
+  e.preventDefault();
+  $("cancel").click();
+};
+dialog.onclose = () => {
+  if (!dialog.open) clearSelection();
+};
+$("publish").onclick = () => {
+  if (selection?.grant && !$("publish").disabled) post("share", "answer");
+};
 $("login").onclick = () => signIn(config);
 $("logout").onclick = () => {
   sessionStorage.removeItem("access");
@@ -320,6 +635,18 @@ async function boot() {
     if (!document.hidden) send("view");
   });
   setInterval(() => {
+    if (
+      selection?.grant &&
+      current?.profiles?.some(
+        (p) =>
+          p.selection?.id === selection.grant &&
+          Date.now() >= p.selection.expiresAt,
+      )
+    ) {
+      dialog.close();
+      clearSelection();
+      $("notice").textContent = "Selection expired. Review the messages again.";
+    }
     if (current?.expires && Date.now() >= current.expires * 1000)
       stop("Session expired");
   }, 1000);

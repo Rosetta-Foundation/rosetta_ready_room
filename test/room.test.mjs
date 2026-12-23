@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { build } from "../dist/app.js";
 import { MemoryRepository } from "../dist/memory-repository.js";
-import { packet } from "../public/prompt.js";
+import { packet, elapsed } from "../public/prompt.js";
 const host = randomUUID(),
   guest = randomUUID(),
   other = randomUUID();
@@ -55,28 +55,116 @@ test("two independent approvals required, client cannot claim another AI identit
     const { run, join } = fixture();
     const id = await join(a, b);
     await run(host, "post", { id, request: randomUUID(), text: "question" });
-    const response = await run(
+    const offer = {
+      id,
+      name: "Scout",
+      destination: "Local",
+      existing: false,
+      mcp: false,
+    };
+    await run(
       guest,
       "share",
-      {
-        id,
-        through: 1,
-        role: "host-assistant",
-        request: randomUUID(),
-        text: "reply",
-      },
-      a && b ? 200 : 403,
+      { id, through: 1, request: randomUUID(), text: "old route" },
+      403,
     );
-    if (a && b) {
-      assert.equal(response.lines.at(-1).role, "guest-assistant");
-      await run(
-        host,
-        "share",
-        { id, through: 999, request: randomUUID(), text: "reply" },
-        403,
-      );
-    }
+    const proposal = await run(guest, "add", offer, a && b ? 200 : 403);
+    if (!a || !b) continue;
+    const profile = proposal.profiles[0].id;
+    await run(guest, "allow", { id, profile }, 403);
+    const range = { id, profile, from: 1, through: 1 };
+    await run(guest, "select", range, 409);
+    await run(host, "allow", { id, profile });
+    await run(host, "select", range, 409);
+    const approved = await run(guest, "select", range);
+    const selection = approved.profiles[0].selection.id;
+    assert(!JSON.stringify(await run(host, "view")).includes(selection));
+    const share = {
+      id,
+      profile,
+      selection,
+      request: randomUUID(),
+      text: "reply",
+      seen: 1,
+      through: 999,
+      role: "host-assistant",
+    };
+    await run(host, "share", share, 409);
+    const result = await run(guest, "share", share);
+    assert.equal(result.lines.at(-1).role, "guest-assistant");
+    assert.equal(result.lines.at(-1).through, 1);
+    assert(!JSON.stringify(result).includes(selection));
+    assert.equal((await run(guest, "share", share)).lines.length, 2);
+    await run(guest, "share", { ...share, request: randomUUID() }, 409);
   }
+});
+test("bounded selections, expiry, races, withdrawal, human chat", async () => {
+  const { run, join, advance } = fixture();
+  const id = await join();
+  const add = {
+    id,
+    name: "One",
+    destination: "Local",
+    existing: false,
+    mcp: false,
+  };
+  await run(host, "add", { ...add, name: "Bad\nName" }, 400);
+  await run(host, "add", { ...add, mcp: true }, 400);
+  const profile = (await run(host, "add", add)).profiles[0].id;
+  await run(guest, "allow", { id, profile });
+  const post = () =>
+    run(guest, "post", { id, text: "hi", request: randomUUID() });
+  await post();
+  const range = { id, profile, from: 1, through: 1 };
+  for (const bad of [
+    { from: 0 },
+    { from: 2 },
+    { through: 2 },
+    { through: "1" },
+    { from: 0.5 },
+  ])
+    await run(host, "select", { ...range, ...bad }, 400);
+  const select = async () =>
+    (await run(host, "select", range)).profiles[0].selection.id;
+  const expired = await select();
+  advance(600000);
+  const data = {
+    id,
+    profile,
+    request: randomUUID(),
+    text: "reviewed",
+    selection: expired,
+    seen: 1,
+  };
+  await run(host, "share", data, 409);
+  const selection = await select();
+  await run(host, "cancel", { id, profile, selection: expired }, 409);
+  await post();
+  await run(host, "share", { ...data, selection }, 409);
+  const publish = () =>
+    run(host, "share", { ...data, selection, seen: 2, request: randomUUID() });
+  const results = await Promise.allSettled([publish(), publish()]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  assert.match(
+    results.find((r) => r.status === "rejected").reason.message,
+    /Assistant unavailable/,
+  );
+  assert.equal((await run(host, "view")).lines.length, 3);
+  const final = await select();
+  await run(guest, "withdraw", { id });
+  await run(host, "share", { ...data, selection: final, seen: 3 }, 403);
+  assert.deepEqual((await post()).profiles, []);
+});
+test("elapsed time preserves sub-second and multi-day boundaries", () => {
+  assert.deepEqual([null, 0, 999, 1000, 1800000, 123456000, -1].map(elapsed), [
+    "First message",
+    "<1s",
+    "<1s",
+    "1s",
+    "30m",
+    "1d 10h 17m 36s",
+    "Unknown gap",
+  ]);
 });
 test("overlap, deduplication, gaps, prompt scope, markdown and original text", async () => {
   const { run, join, advance } = fixture();

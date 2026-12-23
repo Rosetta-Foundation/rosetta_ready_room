@@ -1,0 +1,132 @@
+// Drive the deployed browser code through a fake authorization server.
+// All URLs are intercepted. No identity service, DNS or real token is used.
+import { createHash, randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+import { build } from "../dist/app.js";
+import { MemoryRepository } from "../dist/memory-repository.js";
+
+export async function hosted(browser) {
+  const site = "https://room.invalid",
+    domain = "https://login.invalid",
+    api = "https://api.invalid",
+    clientId = "test";
+  const host = randomUUID(),
+    guest = randomUUID(),
+    store = new MemoryRepository();
+  const service = build({ host, uuid: randomUUID, now: Date.now }, store);
+  const errors = [];
+  const files = new Map([
+    ["/", "index.html"],
+    ["/client.js", "client.js"],
+    ["/room.css", "room.css"],
+  ]);
+  async function join(sub) {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(8000);
+    page.on("pageerror", (e) => errors.push(e.message));
+    const token = randomUUID();
+    let challenge,
+      expire = false,
+      drop = false;
+    await page.route("**/*", async (route) => {
+      const req = route.request();
+      const url = new URL(req.url());
+      const headers = {
+        "access-control-allow-origin": site,
+        "access-control-allow-headers": "authorization, content-type",
+        "access-control-allow-methods": "POST",
+      };
+      if (req.method() === "OPTIONS")
+        return route.fulfill({ status: 204, headers });
+      if (url.origin === site && files.has(url.pathname)) {
+        const file = files.get(url.pathname);
+        return route.fulfill({ path: "dist/site/" + file });
+      }
+      if (url.origin === site && url.pathname === "/config.json")
+        return route.fulfill({ json: { domain, api, clientId } });
+      if (url.origin === domain && url.pathname === "/oauth2/authorize") {
+        assert.equal(url.searchParams.get("redirect_uri"), site + "/");
+        challenge = url.searchParams.get("code_challenge");
+        const state = url.searchParams.get("state");
+        return route.fulfill({
+          contentType: "text/html",
+          body:
+            '<a href="' +
+            site +
+            "/?code=mock&amp;state=" +
+            state +
+            '">Continue</a>',
+        });
+      }
+      if (url.origin === domain && url.pathname === "/oauth2/token") {
+        const body = new URLSearchParams(req.postData());
+        assert.equal(
+          createHash("sha256")
+            .update(body.get("code_verifier"))
+            .digest("base64url"),
+          challenge,
+        );
+        return route.fulfill({ headers, json: { access_token: token } });
+      }
+      if (url.origin === domain && url.pathname === "/logout") {
+        assert.equal(url.searchParams.get("logout_uri"), site + "/");
+        return route.fulfill({ body: "Signed out" });
+      }
+      if (url.origin === api && url.pathname === "/room") {
+        assert.equal(req.headers().authorization, "Bearer " + token);
+        if (expire) return route.fulfill({ status: 401, headers, json: {} });
+        const { status, body } = await service.handle(sub, req.postData());
+        if (drop && req.postDataJSON().op === "post") {
+          drop = false;
+          return route.abort("failed");
+        }
+        return route.fulfill({ status, headers, json: body });
+      }
+      if (url.pathname !== "/favicon.ico") errors.push("Unexpected route");
+      return route.abort();
+    });
+    await page.goto(site);
+    await page.click("#login");
+    await page.click("a");
+    await page.waitForURL(site + "/");
+    return { page, expire: () => (expire = true), drop: () => (drop = true) };
+  }
+  const [h, g] = await Promise.all([join(host), join(guest)]);
+  await h.page.fill("#guest", guest);
+  await h.page.check("#offer");
+  await h.page.click("#setup button");
+  await g.page.check("#accept");
+  await g.page.click("#join");
+  await g.page.waitForSelector("#text");
+  await g.page.click("#adding summary");
+  assert(!(await g.page.isVisible("#mcp")));
+  g.drop();
+  await g.page.fill("#text", "one delivery");
+  await g.page.click("#send");
+  await g.page.getByText(/before retrying/).waitFor();
+  await g.page.click("#send");
+  await h.page.getByText("one delivery").waitFor();
+  assert.equal((await store.read()).lines.length, 1);
+  const outsider = await join(randomUUID());
+  await outsider.page.getByText("Access ended").waitFor();
+  assert.equal(await outsider.page.locator("article").count(), 0);
+  g.expire();
+  await g.page.getByText("Access ended").waitFor();
+  assert.equal(await g.page.locator("article").count(), 0);
+  assert.equal(
+    await g.page.evaluate(() => sessionStorage.getItem("access")),
+    null,
+  );
+  await h.page.click("#logout");
+  await h.page.waitForURL(domain + "/logout*");
+  await h.page.goto(site);
+  await h.page.waitForSelector("#login");
+  assert.equal(
+    await h.page.evaluate(() => sessionStorage.getItem("access")),
+    null,
+  );
+  assert.deepEqual(errors, []);
+  console.log(
+    "Simulated hosted sign-in, retry, outsider, expiry and sign-out passed.",
+  );
+}
