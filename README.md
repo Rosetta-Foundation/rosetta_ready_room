@@ -36,4 +36,4 @@ This CDK project synthesizes a private S3 origin, CloudFront, an admin-created-o
 3. Provision disposable Cognito users. Verify email code delivery, obtain the host’s subject directly from the pool, then update **HostSubject**. Use the stack’s **WebUrl** for the sign-in callback. No custom domain is required.
 4. Verify real login, logout, forwarded links, access revocation during a send, expiry, retention, storage clearing and cross-account isolation on separate devices. Test billing and log redaction before inviting anyone. Close rooms and verify cleanup. Review retained resources such as the static bucket and user pool when tearing down the sandbox.
 
-No live deployment or email delivery has been verified.
+The [first sandbox deployment](docs/releases/2026-12-23.md) reached the managed login page. Email delivery and a full remote session still need verification.
