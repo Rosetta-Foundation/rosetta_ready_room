@@ -7,7 +7,7 @@ export type Live = {
   rehearsal: boolean;
   until: number;
   cursor?: number;
-  claim?: { id: string; from: number; through: number };
+  claim?: { id: string; from: number; through: number; attempt?: string };
 };
 
 // The surrounding room compare-and-swap commits the consent, cursor and
@@ -54,10 +54,33 @@ export function liveControl(
     return true;
   }
   if (!host) return false;
+  if (input.op === "liveReceipt") {
+    if (!live.claim || live.claim.id !== input.selection) return false;
+    for (const line of room.lines.slice(
+      live.claim.from - 1,
+      live.claim.through,
+    )) {
+      if (line.role === "host" || line.role === "guest") line.delivered = true;
+    }
+    return true;
+  }
   if (input.op === "livePulse") {
     live.until = deadline;
     return true;
   }
+  const attempt = input.request;
+  if (
+    attempt !== undefined &&
+    (typeof attempt !== "string" || !/^[0-9a-f-]{36}$/.test(attempt))
+  )
+    return false;
+  if (
+    input.op === "liveClaim" &&
+    live.claim &&
+    attempt &&
+    attempt === live.claim.attempt
+  )
+    return input.through === live.claim.through && input.seen === live.cursor;
   if (
     input.op !== "liveClaim" ||
     live.claim ||
@@ -85,7 +108,12 @@ export function liveControl(
     input.requested !== true
   )
     return false;
-  live.claim = { id: config.uuid(), from: first + 1, through: end };
+  live.claim = {
+    id: config.uuid(),
+    from: first + 1,
+    through: end,
+    ...(attempt ? { attempt } : {}),
+  };
   live.until = deadline;
   return true;
 }

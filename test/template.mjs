@@ -19,18 +19,25 @@ assert.deepEqual(one("AWS::Cognito::UserPoolClient").AllowedOAuthFlows, [
   "code",
 ]);
 assert.equal(one("AWS::Cognito::UserPoolClient").GenerateSecret, false);
-assert.equal(one("AWS::ApiGatewayV2::Route").AuthorizationType, "JWT");
-assert.deepEqual(one("AWS::ApiGatewayV2::Route").AuthorizationScopes, [
-  "openid",
+const routes = Object.values(template.Resources)
+  .filter((r) => r.Type === "AWS::ApiGatewayV2::Route")
+  .map((r) => r.Properties);
+assert.deepEqual(routes.map((r) => r.RouteKey).sort(), [
+  "$connect",
+  "POST /room",
 ]);
+const roomRoute = routes.find((r) => r.RouteKey === "POST /room");
+assert.equal(roomRoute.AuthorizationType, "JWT");
+assert.deepEqual(roomRoute.AuthorizationScopes, ["openid"]);
 assert.equal(one("AWS::DynamoDB::Table").TimeToLiveSpecification.Enabled, true);
 assert.equal(
   one("AWS::S3::Bucket").PublicAccessBlockConfiguration.BlockPublicPolicy,
   true,
 );
 assert(!JSON.stringify(template).includes("localhost"));
-assert.equal(one("AWS::ApiGatewayV2::Route").RouteKey, "POST /room");
+assert(template.Resources.Updates.Properties.ProtocolType === "WEBSOCKET");
 assert.deepEqual(readdirSync("dist/site").sort(), [
+  "addi.png",
   "client.js",
   "index.html",
   "room.css",
@@ -77,6 +84,11 @@ assert.deepEqual(directoryStatements[0].Resource, {
 });
 const headers = JSON.stringify(one("AWS::CloudFront::ResponseHeadersPolicy"));
 assert(headers.includes("LoginPrefix"));
+assert(headers.includes("img-src 'self';"));
+assert.deepEqual(
+  readFileSync("dist/site/addi.png"),
+  readFileSync("public/addi.png"),
+);
 assert(
   !headers.includes(
     Object.keys(template.Resources).find(

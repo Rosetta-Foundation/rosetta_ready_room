@@ -39,3 +39,5 @@ This CDK project synthesizes a private S3 origin, CloudFront, an admin-created-o
 4. Verify real login, logout, forwarded links, access revocation during a send, expiry, retention, storage clearing and cross-account isolation on separate devices. Test billing and log redaction before inviting anyone. Close rooms and verify cleanup. Review retained resources such as the static bucket and user pool when tearing down the sandbox.
 
 The [first sandbox deployment](docs/releases/2026-12-23.md) reached the managed login page. The host signed in. A full two-device session and new-guest invitation delivery still need verification.
+
+See [connection status and receipts](docs/hosted-pilot.md#connection-and-receipts) for time zones and recovery after a sleeping device.

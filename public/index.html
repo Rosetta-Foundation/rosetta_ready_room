@@ -52,9 +52,15 @@
         </div>
         <div id="chat" hidden>
           <div class="bar">
-            <span>Temporal Loom · local time</span><span id="expiry"></span>
+            <span id="loom">Temporal Loom · local time</span
+            ><span id="expiry"></span>
           </div>
+          <div id="transport" role="status">Connecting…</div>
           <button class="quiet" hidden id="jump"></button>
+          <section id="interrupted" role="status" hidden>
+            <strong>Addi disconnected</strong
+            ><span id="disconnectReason"></span>
+          </section>
           <div id="live" hidden>
             <div>
               <strong id="liveLabel"></strong><span id="liveDetails"></span>

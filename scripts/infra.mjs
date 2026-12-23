@@ -62,14 +62,24 @@ const loginOrigin =
   ".auth." +
   stack.region +
   ".amazoncognito.com";
+const socket = new http.CfnApi(stack, "Updates", {
+  name: "ReadyRoomSandbox-updates",
+  protocolType: "WEBSOCKET",
+  routeSelectionExpression: "$request.body.action",
+});
+const socketHost =
+  socket.ref + ".execute-api." + stack.region + "." + stack.urlSuffix;
+const updates = "wss://" + socketHost + "/live";
 const headers = new cf.ResponseHeadersPolicy(stack, "Headers", {
   securityHeadersBehavior: {
     contentSecurityPolicy: {
       contentSecurityPolicy:
-        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.execute-api." +
+        "default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.execute-api." +
         stack.region +
         ".amazonaws.com " +
         loginOrigin +
+        " wss://" +
+        socketHost +
         "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
       override: true,
     },
@@ -147,6 +157,9 @@ const fn = new lambda.Function(stack, "Handler", {
     POOL: pool.userPoolId,
     CLIENT_ID: client.userPoolClientId,
     TABLE: table.tableName,
+    SITE: site,
+    SOCKET_ID: socket.ref,
+    PUSH_URL: "https://" + socketHost + "/live",
   },
 });
 fn.addToRolePolicy(
@@ -156,6 +169,52 @@ fn.addToRolePolicy(
   }),
 );
 table.grant(fn, "dynamodb:GetItem", "dynamodb:PutItem");
+const socketArn =
+  "arn:" +
+  stack.partition +
+  ":execute-api:" +
+  stack.region +
+  ":" +
+  stack.account +
+  ":" +
+  socket.ref +
+  "/live/";
+fn.addToRolePolicy(
+  new iam.PolicyStatement({
+    actions: ["execute-api:ManageConnections"],
+    resources: [socketArn + "POST/@connections/*"],
+  }),
+);
+fn.addPermission("Subscribe", {
+  principal: new iam.ServicePrincipal("apigateway.amazonaws.com"),
+  sourceArn: socketArn + "$connect",
+});
+const integration = new http.CfnIntegration(stack, "SubscribeIntegration", {
+  apiId: socket.ref,
+  integrationType: "AWS_PROXY",
+  integrationMethod: "POST",
+  integrationUri:
+    "arn:" +
+    stack.partition +
+    ":apigateway:" +
+    stack.region +
+    ":lambda:path/2015-03-31/functions/" +
+    fn.functionArn +
+    "/invocations",
+});
+const connectRoute = new http.CfnRoute(stack, "SubscribeRoute", {
+  apiId: socket.ref,
+  routeKey: "$connect",
+  authorizationType: "NONE",
+  target: "integrations/" + integration.ref,
+});
+const stage = new http.CfnStage(stack, "UpdatesLive", {
+  apiId: socket.ref,
+  stageName: "live",
+  autoDeploy: true,
+  defaultRouteSettings: { throttlingBurstLimit: 8, throttlingRateLimit: 3 },
+});
+stage.addDependency(connectRoute);
 const api = new http.HttpApi(stack, "Api", {
   corsPreflight: {
     allowOrigins: [site],
@@ -184,6 +243,7 @@ new deploy.BucketDeployment(stack, "Assets", {
       clientId: client.userPoolClientId,
       domain,
       api: api.apiEndpoint,
+      updates,
     }),
   ],
 });
