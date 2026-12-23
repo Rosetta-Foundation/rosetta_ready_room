@@ -6,8 +6,16 @@ import assert from "node:assert/strict";
 const { server, host, guest } = await start();
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  const h = await browser.newPage({ viewport: { width: 1280, height: 940 } });
-  const g = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const h = await browser.newPage({
+    viewport: { width: 1280, height: 940 },
+    timezoneId: "America/Chicago",
+    locale: "en-US",
+  });
+  const g = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    timezoneId: "America/New_York",
+    locale: "en-US",
+  });
   const errors = [];
   for (const page of [h, g]) {
     page.on("pageerror", (err) => errors.push(err.message));
@@ -27,6 +35,32 @@ try {
   await g.fill("#text", "Is having a *record* enough?");
   await g.click("#send");
   await h.waitForSelector("article em");
+  const times = await Promise.all(
+    [h, g].map((page) =>
+      page.locator("article time").evaluateAll((nodes) =>
+        nodes.map((t) => ({
+          iso: t.dateTime,
+          title: t.title,
+          local: t.textContent,
+          correct: t.textContent.includes(
+            new Date(t.dateTime).toLocaleTimeString(),
+          ),
+        })),
+      ),
+    ),
+  );
+  for (const [i, a] of times[0].entries()) {
+    const b = times[1][i];
+    assert.equal(a.iso, b.iso);
+    assert.equal(a.title, b.title);
+    assert(a.correct && b.correct);
+    assert.notEqual(a.local, b.local);
+  }
+  console.log(
+    "Same Temporal Loom timestamps and gaps in Chicago and New York",
+    times.map((t) => t[0].local),
+  );
+
   async function add(owner, peer, name, mcp = false) {
     await owner.click("#adding summary");
     await owner.fill("#name", name);

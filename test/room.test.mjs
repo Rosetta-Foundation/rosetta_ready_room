@@ -364,3 +364,38 @@ for (const how of ["liveStop", "remove", "withdraw", "close", "expire"]) {
     assert(!(await run(host, "view")).lines?.some((l) => l.text === "late"));
   });
 }
+test("only a matching owner receipt marks human messages delivered", async () => {
+  const { run, key, post } = await paired({ automatic: true });
+  await run(guest, "liveAccept", key);
+  await post(guest);
+  await post(host);
+  const claimed = await run(host, "liveClaim", { ...key, seen: 0, through: 2 });
+  assert(!claimed.lines[0].delivered);
+  const receipt = { ...key, selection: claimed.profiles[0].live.claim.id };
+  await run(guest, "liveReceipt", receipt, 409);
+  await run(host, "liveReceipt", { ...receipt, selection: randomUUID() }, 409);
+  await post(guest);
+  await run(host, "liveReceipt", receipt);
+  const { lines } = await run(guest, "view");
+  assert.deepEqual(
+    lines.map((l) => !!l.delivered),
+    [true, true, false],
+  );
+  await run(guest, "liveStop", key);
+  await run(host, "liveReceipt", receipt, 409);
+  assert((await run(guest, "view")).lines[0].delivered);
+});
+test("a lost claim acknowledgement can only retry its own frozen range", async () => {
+  const { run, key, post } = await paired({ automatic: true });
+  await run(guest, "liveAccept", key);
+  await post(host);
+  const data = { ...key, seen: 0, through: 1, request: randomUUID() };
+  const first = await run(host, "liveClaim", data);
+  await post(guest);
+  const second = await run(host, "liveClaim", data);
+  assert.deepEqual(first.profiles[0].live.claim, second.profiles[0].live.claim);
+  await run(host, "liveClaim", { ...data, request: randomUUID() }, 409);
+  await run(host, "liveClaim", { ...data, through: 2 }, 409);
+  await run(guest, "liveStop", key);
+  await run(host, "liveClaim", data, 409);
+});

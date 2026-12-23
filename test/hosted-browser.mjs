@@ -21,6 +21,11 @@ export async function hosted(browser, desktop) {
     },
   });
   const errors = [];
+  const sockets = new Set();
+  const updates = "wss://updates.invalid/live";
+  const notify = () => {
+    for (const socket of sockets) socket.send("changed");
+  };
   const files = new Map([
     ["/", "index.html"],
     ["/client.js", "client.js"],
@@ -32,6 +37,15 @@ export async function hosted(browser, desktop) {
     page.setDefaultTimeout(8000);
     page.on("pageerror", (e) => errors.push(e.message));
     const token = randomUUID();
+    const tickets = new Set();
+    const lost = new Set(desktop?.dropAfterCommit ?? []);
+    await page.routeWebSocket("wss://updates.invalid/**", (socket) => {
+      const url = new URL(socket.url());
+      assert(tickets.delete(url.searchParams.get("ticket")));
+      assert(!socket.url().includes(token));
+      sockets.add(socket);
+      socket.onClose(() => sockets.delete(socket));
+    });
     let challenge,
       expire = false,
       drop = false;
@@ -50,7 +64,7 @@ export async function hosted(browser, desktop) {
         return route.fulfill({ path: "dist/site/" + file });
       }
       if (url.origin === site && url.pathname === "/config.json")
-        return route.fulfill({ json: { domain, api, clientId } });
+        return route.fulfill({ json: { domain, api, clientId, updates } });
       if (url.origin === domain && url.pathname === "/oauth2/authorize") {
         assert.equal(url.searchParams.get("redirect_uri"), site + "/");
         challenge = url.searchParams.get("code_challenge");
@@ -82,7 +96,15 @@ export async function hosted(browser, desktop) {
       if (url.origin === api && url.pathname === "/room") {
         assert.equal(req.headers().authorization, "Bearer " + token);
         if (expire) return route.fulfill({ status: 401, headers, json: {} });
+        const op = req.postDataJSON().op;
+        if (op === "listen") {
+          const ticket = randomUUID();
+          tickets.add(ticket);
+          return route.fulfill({ headers, json: { ticket } });
+        }
         const { status, body } = await service.handle(sub, req.postData());
+        if (status === 200 && op !== "view") notify();
+        if (status === 200 && lost.delete(op)) return route.abort("failed");
         if (drop && req.postDataJSON().op === "post") {
           drop = false;
           return route.abort("failed");
@@ -96,7 +118,14 @@ export async function hosted(browser, desktop) {
     await page.click("#login");
     await page.click("a");
     await page.waitForURL(site + "/");
-    return { page, expire: () => (expire = true), drop: () => (drop = true) };
+    return {
+      page,
+      expire: () => {
+        expire = true;
+        notify();
+      },
+      drop: () => (drop = true),
+    };
   }
   const [h, g] = await Promise.all([join(host), join(guest)]);
   await h.page.fill("#guest", "reader+test@example.com");
@@ -108,6 +137,11 @@ export async function hosted(browser, desktop) {
   await g.page.check("#accept");
   await g.page.click("#join");
   await g.page.waitForSelector("#text");
+  await g.page.getByText("Room connected", { exact: true }).waitFor();
+  await g.page.context().setOffline(true);
+  await g.page.getByText(/Offline · waiting/).waitFor();
+  await g.page.context().setOffline(false);
+  await g.page.getByText("Room connected", { exact: true }).waitFor();
   await g.page.click("#adding summary");
   assert(!(await g.page.isVisible("#mcp")));
   g.drop();

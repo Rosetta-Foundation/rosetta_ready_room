@@ -32,6 +32,24 @@ The host tab groups adjacent messages, waits for the paired conversation to beco
 
 A host heartbeat renews the agreement every 20 seconds. Without renewal, the service stops accepting it after 75 seconds or at room expiry, whichever comes first. Closing the popup, losing the pairing or an uncertain result stops automatic delivery. After a reload, disconnect any remaining agreement and start a new one. Manual review remains available outside live mode.
 
+## Connection and receipts
+
+**Room connected** means the web app has a live notification channel. A separate Addi indicator shows the state of the paired Mac. **Reconnecting · polling** means the browser is checking for updates every two seconds while it retries the socket. A healthy socket uses an additional 20-second reconciliation read. Opening or waking the tab also requests a current snapshot. Pre-join and local simulations use polling.
+
+**Temporal Loom · local time** uses the device’s time zone. The same server timestamp and elapsed intervals underlie every participant’s display. A sleeping device can miss updates until it resumes.
+
+| Message label | Evidence |
+| --- | --- |
+| Saved to room | The service returned a stored message. |
+| Saved · waiting for host | In a live session the owner can include a guest message with their next request. |
+| Queued for Addi | An eligible live message is waiting for confirmed receipt. |
+| Delivered to Addi | The paired desktop reported a turn receipt to the service. Requires a current companion. |
+| Answered by Addi | A published answer covers this message. |
+
+A temporary network failure retries the host heartbeat while its agreement is valid. The same request key is used to recover lost claim and publication acknowledgements. A model turn with uncertain delivery is never automatically submitted again. If **Addi disconnected** appears, read the last receipt and check the private client before retrying. Choose **Reconnect** on the paired host and ask both participants to approve again. Messages saved during a disconnection stay in the transcript and do not automatically enter the new agreement.
+
+The signed-in browser requests a single-use ticket for the current room over the existing authenticated HTTP endpoint. The WebSocket connection handler checks the site origin and consumes this opaque ticket within 20 seconds. Its only frame is a fixed change notification. Message reads, writes, and permission checks use the signed-in HTTP endpoint. The last four subscriptions per seat can receive notifications until the earlier of token or room expiry. Ticket and connection records use separate keys with automatic expiry. No chat content is stored in those records.
+
 ## Deployment checks
 
 Deploy from a reviewed build. Preserve the existing host subject and login prefix. Check that the identity pool and distribution stay in place, the pool is invitation-only, and the application role receives only the two guest actions on that pool. The invitation template uses the generated site address. The distribution’s browser policy derives its login origin from the prefix parameter to avoid a dependency cycle.

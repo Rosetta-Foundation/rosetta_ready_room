@@ -1,3 +1,4 @@
+import { observeRoom } from "./updates.js";
 import { liveController } from "./live.js";
 import { signIn, finish, signOut } from "./auth.js";
 import {
@@ -10,7 +11,7 @@ import {
 } from "./prompt.js";
 import { render } from "./format.js";
 import { pairDesktop, reviewOnDesktop } from "./desktop.js";
-let desktop, disconnect;
+let desktop, disconnect, updates;
 const $ = (id) => document.getElementById(id);
 const visible = (id, show) => ($(id).hidden = !show);
 const node = (tag, text) => {
@@ -54,6 +55,7 @@ function clearSelection() {
   $("copied").textContent = $("change").textContent = "";
 }
 function stop(message) {
+  updates?.close();
   liveDriver.detach();
   stopped = true;
   current = retry = null;
@@ -140,7 +142,36 @@ function lineView(line, number) {
       ),
     );
   body.append(render(line.text));
+  if (line.role === "host" || line.role === "guest") {
+    const receipt = node("span", "Saved to room");
+    receipt.className = "receipt";
+    body.append(receipt);
+  }
   return row;
+}
+function receipts(room, thread) {
+  const answered = new Set();
+  for (const l of room.lines) {
+    if (l.role !== "host-assistant" || l.name !== "Addi" || !l.from) continue;
+    for (let i = l.from; i <= l.through; i++) answered.add(i);
+  }
+  const live = room.profiles?.find((p) => p.desktop)?.live;
+  room.lines.forEach((line, i) => {
+    const badge = thread.children[i]?.querySelector(".receipt");
+    if (!badge) return;
+    const sent = line.delivered;
+    const pending = live?.cursor !== undefined && i >= live.cursor;
+    const state = answered.has(i + 1)
+      ? "Answered by Addi"
+      : sent
+        ? "Delivered to Addi"
+        : pending
+          ? live.rehearsal || line.role === "host"
+            ? "Queued for Addi"
+            : "Saved · waiting for host"
+          : "Saved to room";
+    if (badge.textContent !== state) badge.textContent = state;
+  });
 }
 function display(room) {
   if (stopped) return;
@@ -236,6 +267,14 @@ function display(room) {
       hour: "2-digit",
       minute: "2-digit",
     });
+  updates ??= observeRoom({
+    config,
+    token,
+    room: () => current,
+    busy: () => locked || polling,
+    refresh: () => send("view"),
+    label: $("transport"),
+  });
   controls(room);
   liveDriver.render();
   $("count").textContent = !room.assistants
@@ -253,6 +292,7 @@ function display(room) {
     thread.scrollHeight - thread.clientHeight - thread.scrollTop < 80;
   for (const line of room.lines.slice(old?.lines?.length ?? 0))
     thread.append(lineView(line, thread.childElementCount + 1));
+  receipts(room, thread);
   if (follow) thread.scrollTop = thread.scrollHeight;
   updateReview();
 }
@@ -298,6 +338,7 @@ async function send(op, extra = {}) {
     }
     const payload = await res.json();
     if (stopped || (reading && (before !== current || locked))) return false;
+    updates?.note(true);
     if (!res.ok) throw Error(payload.error || "Room unavailable");
     if (op !== "view" || $("notice").dataset.reconnect)
       $("notice").textContent = "";
@@ -305,6 +346,9 @@ async function send(op, extra = {}) {
     display(payload);
     return true;
   } catch (e) {
+    if (op === "view" || e instanceof TypeError || e.name === "TimeoutError")
+      updates?.note(false);
+    if (["livePulse", "liveClaim", "liveShare"].includes(op)) return false;
     if (op === "view") $("notice").dataset.reconnect = "1";
     const message =
       op === "view"
@@ -827,10 +871,14 @@ async function boot() {
     }
     visible("logout", true);
   }
+  const zone = new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
+    .formatToParts(new Date())
+    .find((part) => part.type === "timeZoneName");
+  if (zone) $("loom").append(" (" + zone.value + ")");
   sessionStorage.access = token;
   await send("view");
   const poll = async () => {
-    if (stopped) return;
+    if (stopped || updates) return;
     await send("view");
     setTimeout(
       poll,
@@ -839,7 +887,7 @@ async function boot() {
   };
   setTimeout(poll, 1800);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) send("view");
+    if (!document.hidden && !updates) send("view");
   });
   setInterval(() => {
     if (
@@ -854,6 +902,8 @@ async function boot() {
       clearSelection();
       $("notice").textContent = "Selection expired. Review the messages again.";
     }
+    if (current?.profiles?.some((p) => p.live && p.live.until <= Date.now()))
+      liveDriver.expired();
     if (current?.expires && Date.now() >= current.expires * 1000)
       stop("Session expired");
   }, 1000);

@@ -8,7 +8,27 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // The driver exists only in the paired host tab. Losing that tab requires
 // a fresh agreement. Polling any other tab cannot pick up an abandoned turn.
 export function liveController({ room, desktop, send, locked }) {
-  let driver;
+  let driver,
+    previous,
+    interruption = "",
+    expiredId;
+  function warn(message) {
+    interruption = message;
+    $("interrupted").hidden = false;
+    $("disconnectReason").textContent = message;
+  }
+  function expired() {
+    const live = active();
+    if (!live || expiredId === live.id) return;
+    expiredId = live.id;
+    warn(
+      "Live approval expired. Reconnect with fresh approval. Check saved messages before resending.",
+    );
+    detach();
+    $("liveLabel").textContent = "Checking live approval…";
+    $("live").classList.remove("connected");
+    send("view");
+  }
   const active = () => profile(room())?.live;
   const lastHuman = () => room().lines.findLastIndex(human) + 1;
   function updateAsk() {
@@ -33,10 +53,25 @@ export function liveController({ room, desktop, send, locked }) {
     const p = profile(room()),
       live = p?.live,
       host = room()?.role === "host";
+    if (previous && previous.cursor !== undefined && !live && !interruption)
+      warn(
+        !p
+          ? "Assistant access ended."
+          : previous.until <= Date.now()
+            ? "Live approval expired. Saved messages stay in the room."
+            : "Live sharing stopped. Messages stay in the room.",
+      );
+    if (live && live.id !== previous?.id) {
+      interruption = "";
+      $("interrupted").hidden = true;
+      expiredId = undefined;
+    }
+    previous = live;
     const offered = !!live && live.cursor === undefined;
     const canStart = !!(host && desktop() && p && !p.selection && !live);
     $("live").hidden = !live && !canStart;
     $("goLive").hidden = !canStart;
+    $("goLive").textContent = interruption ? "Reconnect ↗" : "Go live ↗";
     $("acceptLive").hidden = host || !offered;
     $("stopLive").hidden = !live;
     $("stopLive").textContent = offered
@@ -73,6 +108,11 @@ export function liveController({ room, desktop, send, locked }) {
         (driver.session && driver.session !== live?.id))
     )
       detach();
+    const recovery = !!(driver?.retryAt || driver?.stale || driver?.recovering);
+    $("live").classList.toggle("recovering", recovery);
+    if (live && recovery) $("liveLabel").textContent = "Reconnecting to Addi…";
+    else if (live && host && !driver)
+      $("liveLabel").textContent = "Live pairing belongs to another window";
     updateAsk();
   }
   function tell(d, kind, extra = {}) {
@@ -100,6 +140,7 @@ export function liveController({ room, desktop, send, locked }) {
   }
   async function disconnect(reason) {
     const session = active()?.id;
+    if (reason) warn(reason);
     detach();
     if (
       session &&
@@ -143,11 +184,39 @@ export function liveController({ room, desktop, send, locked }) {
       lastPulse: Date.now(),
       phase: "opening",
     });
-    function fail() {
-      if (driver === d)
-        disconnect(
-          "Live connection stopped. Check the Mac and the room before starting again. No automatic retry.",
-        );
+    function fail(
+      message = "Check the Mac and the room before reconnecting. Uncertain turns won’t be resent.",
+    ) {
+      if (driver === d) disconnect(message);
+    }
+    // Only retry writes with a stable idempotency key. The Mac receives
+    // one batch after the server confirms the claim under current consent.
+    async function reliable(op, payload) {
+      const end = Date.now() + 60000;
+      let backoff = 1000;
+      while (
+        driver === d &&
+        active()?.id === d.session &&
+        Date.now() < active().until &&
+        Date.now() < end
+      ) {
+        const published =
+          op === "liveShare" &&
+          room().lines.some((l) => l.id === payload.request);
+        if (published || (await command(op, d.session, payload))) {
+          d.recovering = false;
+          if (driver === d) render();
+          return true;
+        }
+        if (driver !== d) return false;
+        d.recovering = true;
+        render();
+        await pause(backoff);
+        backoff = Math.min(backoff * 2, 6000);
+        if (driver !== d) return false;
+        await send("view");
+      }
+      return false;
     }
     d.receive = async (e) => {
       if (
@@ -168,6 +237,18 @@ export function liveController({ room, desktop, send, locked }) {
         claim,
       } = e.data;
       d.lastContact = Date.now();
+      if (d.stale) {
+        d.stale = false;
+        render();
+      }
+      if (
+        kind === "liveAccepted" &&
+        d.phase === "answering" &&
+        active()?.claim?.id === claim
+      ) {
+        await command("liveReceipt", d.session, { selection: claim });
+        return;
+      }
       if (kind === "liveEnd") return disconnect();
       if (kind === "liveError") return fail();
       if (kind === "liveHello" && d.phase === "opening") {
@@ -194,7 +275,9 @@ export function liveController({ room, desktop, send, locked }) {
         if (live?.id !== d.session || live.cursor === undefined || live.claim)
           return fail();
         d.phase = "claiming";
-        const ok = await command("liveClaim", d.session, {
+        const request = crypto.randomUUID();
+        const ok = await reliable("liveClaim", {
+          request,
           seen: live.cursor,
           through: d.target,
           requested: d.target === d.requested,
@@ -206,6 +289,7 @@ export function liveController({ room, desktop, send, locked }) {
           !ok ||
           next?.id !== d.session ||
           !batch ||
+          batch.attempt !== request ||
           popup.closed ||
           Date.now() >= next.until
         )
@@ -232,13 +316,14 @@ export function liveController({ room, desktop, send, locked }) {
         )
           return fail();
         d.phase = "publishing";
-        const ok = await command("liveShare", d.session, {
+        const payload = {
           text,
           selection: claim,
           request: crypto.randomUUID(),
           edited,
           reviewed,
-        });
+        };
+        const ok = await reliable("liveShare", payload);
         if (driver !== d) return;
         if (!ok) return fail();
         d.phase = "idle";
@@ -249,18 +334,43 @@ export function liveController({ room, desktop, send, locked }) {
     d.timer = setInterval(async () => {
       if (driver !== d) return;
       const now = Date.now();
-      if (
-        popup.closed ||
-        now - d.lastContact > 45000 ||
-        (d.phase === "opening" && now - d.lastContact > 10000)
-      )
-        return fail();
+      if (popup.closed)
+        return fail(
+          "The Mac window closed. Check the last receipt before reconnecting.",
+        );
+      if (d.phase === "opening" && now - d.lastContact > 10000)
+        return fail(
+          "Mac companion unavailable. Relaunch the desktop shortcut.",
+        );
       if (!d.session || locked()) return;
       const live = active();
-      if (!live || live.id !== d.session || now >= live.until) return fail();
-      if (now - d.lastPulse >= 20000) {
+      if (!live || live.id !== d.session) return detach();
+      if (now >= live.until) return expired();
+      if (now - d.lastContact > 15000) {
+        if (!d.stale) {
+          d.stale = true;
+          render();
+        }
+        if (!d.probe || now - d.probe > 3000) {
+          tell(d, "liveProbe");
+          d.probe = now;
+        }
+        return;
+      }
+      if (d.retryAt || now - d.lastPulse >= 20000) {
+        if (d.retryAt > now) return;
         d.lastPulse = now;
-        if (!(await command("livePulse", d.session))) fail();
+        const ok = await command("livePulse", d.session);
+        if (driver !== d) return;
+        if (ok) {
+          d.retryAt = 0;
+          d.retryCount = 0;
+        } else {
+          d.retryCount = (d.retryCount ?? 0) + 1;
+          d.retryAt = Date.now() + Math.min(8000, 1000 * 2 ** d.retryCount);
+          await send("view");
+        }
+        if (driver === d) render();
         return;
       }
       if (live.cursor === undefined || d.phase !== "idle") return;
@@ -291,5 +401,5 @@ export function liveController({ room, desktop, send, locked }) {
   }
   $("goLive").onclick = start;
   window.addEventListener("pagehide", detach);
-  return { render, detach, disconnect };
+  return { render, detach, disconnect, expired };
 }

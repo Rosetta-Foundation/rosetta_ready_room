@@ -30,6 +30,7 @@ export type Profile = {
   selection?: Selection;
 };
 export type Line = {
+  delivered?: boolean;
   attribution?: {
     name: string;
     profile: string;

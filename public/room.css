@@ -592,3 +592,60 @@ dialog .actions {
     height: clamp(170px, calc(100dvh - 520px), 430px);
   }
 }
+
+#transport::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 7px;
+}
+#transport[data-health="online"] {
+  color: #176655;
+}
+#transport[data-health="retry"],
+#live.recovering strong {
+  color: #85490a;
+}
+#transport[data-health="offline"] {
+  color: #a93120;
+}
+#chat #interrupted {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 10px 20px;
+  background: #fff0e7;
+  color: #843621;
+  border: 0;
+  border-radius: 0;
+  font-size: 14px;
+  box-shadow: none;
+}
+#live.recovering {
+  background: #fff2da;
+}
+.receipt {
+  display: block;
+  color: #476b62;
+  font-size: 12px;
+  margin-top: 5px;
+}
+
+#transport {
+  padding: 5px 22px;
+  font-size: 12px;
+  font-weight: 600;
+}
+@media (max-width: 520px) {
+  #chat > .bar:first-child {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 8px 14px;
+  }
+  #transport {
+    padding: 4px 14px;
+  }
+}
