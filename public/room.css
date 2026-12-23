@@ -523,3 +523,44 @@ dialog .actions {
   flex: 1 0 100%;
   background: #20434a;
 }
+#live {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 11px 20px;
+  background: #f9eed9;
+  color: #254942;
+  font-size: 14px;
+}
+#live.connected {
+  background: #d6eee3;
+}
+#liveDetails {
+  display: block;
+  font-size: 13px;
+}
+#live p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+}
+#live button {
+  margin: 0;
+  padding: 8px 13px;
+}
+#live .actions {
+  margin: 0;
+}
+#chat:has(#live:not([hidden])) #thread {
+  height: clamp(210px, 43dvh, 530px);
+}
+@media (max-width: 760px) {
+  #live {
+    padding: 9px 12px;
+  }
+  #chat:has(#live:not([hidden])) #thread {
+    height: clamp(170px, calc(100dvh - 520px), 430px);
+  }
+}

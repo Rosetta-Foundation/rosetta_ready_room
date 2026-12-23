@@ -1,3 +1,4 @@
+import { liveControl } from "./live.js";
 import { normalizeEmail, type IGuestDirectory } from "./guest-directory.js";
 import { inject, injectable, optional } from "inversify";
 import type { IRoomRepository } from "./room-repository.js";
@@ -162,6 +163,8 @@ export class RoomService implements IRoomService {
         if (!prior.joined) return denied;
         const owner = host ? "host" : "guest";
         const profiles = (next.profiles ??= []);
+        for (const p of profiles)
+          if (p.live && p.live.until <= now) delete p.live;
         const profile = profiles.find((p) => p.id === input.profile);
         const owned =
           profile?.owner === owner && profile.approved ? profile : undefined;
@@ -214,9 +217,21 @@ export class RoomService implements IRoomService {
         } else if (op === "remove") {
           if (!profile) return unavailable;
           next.profiles = profiles.filter((p) => p !== profile);
+        } else if (
+          typeof op === "string" &&
+          op.startsWith("live") &&
+          op !== "liveShare"
+        ) {
+          if (
+            !profile?.desktop ||
+            profile.owner !== "host" ||
+            !profile.approved ||
+            !liveControl(next, profile, host, input, now, this._config)
+          )
+            return unavailable;
         } else if (op === "select") {
           const { from, through } = input;
-          if (!owned) return unavailable;
+          if (!owned || owned.live) return unavailable;
           if (
             !index(from) ||
             !index(through) ||
@@ -236,7 +251,7 @@ export class RoomService implements IRoomService {
           if (!owned?.selection || owned.selection.id !== input.selection)
             return unavailable;
           delete owned.selection;
-        } else if (op === "post" || op === "share") {
+        } else if (op === "post" || op === "share" || op === "liveShare") {
           const { text, request } = input;
           if (
             typeof text !== "string" ||
@@ -259,7 +274,36 @@ export class RoomService implements IRoomService {
               ? this.view(prior, host)
               : conflict;
           let source: Pick<Line, "attribution" | "through"> = {};
-          if (op === "share") {
+          if (op === "liveShare") {
+            const live = owned?.live,
+              claim = live?.claim;
+            if (
+              !host ||
+              !owned?.desktop ||
+              !live ||
+              live.id !== input.session ||
+              live.until <= now ||
+              !claim ||
+              claim.id !== input.selection ||
+              (!live.automatic && input.reviewed !== true) ||
+              (live.automatic && input.edited === true)
+            )
+              return unavailable;
+            source = {
+              through: claim.through,
+              attribution: {
+                name: owned.name,
+                profile: owned.id,
+                selection: claim.id,
+                from: claim.from,
+                edited: input.edited === true,
+                live: live.automatic,
+              },
+            };
+            live.cursor = claim.through;
+            delete live.claim;
+            owned.progress = Math.max(owned.progress, claim.through);
+          } else if (op === "share") {
             if (!uuid(input.selection) || !uuid(input.profile)) return denied;
             const selection = owned?.selection;
             if (
@@ -322,11 +366,18 @@ export class RoomService implements IRoomService {
         status: host ? "invited" : "consent",
       });
     const profiles = (room.profiles ?? []).map(
-      ({ selection, progress, ...p }) => {
-        if (p.owner !== base.role) return p;
+      ({ selection, progress, live, ...p }) => {
+        const active =
+          live && live.until > this._config.now() ? live : undefined;
+        if (p.owner !== base.role) {
+          if (!active) return p;
+          const { claim, ...publicState } = active;
+          return { ...p, live: { ...publicState, responding: !!claim } };
+        }
         return {
           ...p,
           progress,
+          ...(active ? { live: active } : {}),
           ...(selection && selection.expiresAt > this._config.now()
             ? { selection }
             : {}),
@@ -339,6 +390,7 @@ export class RoomService implements IRoomService {
         ? {
             ...line,
             name: attribution.name,
+            ...(attribution.live ? { automatic: true } : {}),
             edited: attribution.edited,
             from: attribution.from,
           }

@@ -217,3 +217,150 @@ test("close and post racing leave no transcript accessible", async () => {
   assert(room.closed);
   assert.deepEqual(room.lines, []);
 });
+
+test("blank and whitespace reviews use the last selected speaker without extending the range", () => {
+  const sample = {
+    role: "host",
+    lines: [
+      { at: 100, role: "guest", text: "Selected" },
+      { at: 200, role: "host", text: "Unselected" },
+    ],
+    from: 1,
+    through: 1,
+  };
+  for (const q of ["", " \t\n"]) {
+    const result = packet(sample, q);
+    assert(result.includes("last speaker") && result.includes("Selected"));
+    assert(!result.includes("Unselected"));
+  }
+  const explicit = packet(sample, "  Specific question  ");
+  assert(
+    explicit.includes("Specific question") &&
+      !explicit.includes("last speaker"),
+  );
+});
+
+async function paired(options = {}) {
+  const f = fixture(),
+    id = await f.join();
+  const added = await f.run(host, "add", {
+    id,
+    name: "Addi",
+    destination: "Codex",
+    desktop: true,
+    existing: true,
+    mcp: false,
+  });
+  const profile = added.profiles[0].id;
+  const base = { id, profile };
+  const post = (who) =>
+    f.run(who, "post", { id, request: randomUUID(), text: "human" });
+  const settings = {
+    ...base,
+    automatic: false,
+    chronicle: false,
+    rehearsal: false,
+    ...options,
+  };
+  await f.run(host, "liveOffer", settings, 409);
+  await f.run(guest, "allow", base);
+  await f.run(guest, "liveOffer", settings, 409);
+  const offer = async () =>
+    (await f.run(host, "liveOffer", settings)).profiles[0].live.id;
+  const session = await offer();
+  const key = { ...base, session };
+  return { ...f, id, profile, post, offer, key, base };
+}
+test("live requires fresh agreement and owner initiative, with private claim and reviewed publication", async () => {
+  const { run, key, post, base } = await paired();
+  await post(guest);
+  await run(host, "liveClaim", { ...key, seen: 0, through: 1 }, 409);
+  await run(host, "liveAccept", key, 409);
+  await run(guest, "liveAccept", key);
+  await run(guest, "liveAccept", key, 409);
+  await run(host, "select", { ...base, from: 1, through: 1 }, 409);
+  await post(guest);
+  const claim = { ...key, seen: 1, through: 2 };
+  await run(host, "liveClaim", claim, 409);
+  await run(guest, "liveClaim", { ...claim, requested: true }, 409);
+  const result = await run(host, "liveClaim", { ...claim, requested: true });
+  const { id: selection, from, through } = result.profiles[0].live.claim;
+  assert.deepEqual([from, through], [2, 2]);
+  assert(!JSON.stringify(await run(guest, "view")).includes(selection));
+  const share = { ...key, request: randomUUID(), text: "response", selection };
+  await run(host, "liveShare", share, 409);
+  await run(guest, "liveShare", { ...share, reviewed: true }, 409);
+  await run(host, "share", share, 409);
+  await run(host, "liveShare", { ...share, reviewed: true });
+  const retry = await run(host, "liveShare", { ...share, reviewed: true });
+  assert.equal(retry.lines.length, 3);
+  assert.equal(retry.lines[2].automatic, undefined);
+  await run(
+    host,
+    "liveClaim",
+    { ...key, seen: 2, through: 3, requested: true },
+    409,
+  );
+});
+test("one concurrent claim wins, messages in flight stay queued and assistants never trigger", async () => {
+  const { run, key, post, store } = await paired({ automatic: true });
+  await run(guest, "liveAccept", key);
+  await post(host);
+  const input = { ...key, seen: 0, through: 1 };
+  const calls = await Promise.all([
+    run(host, "liveClaim", input),
+    run(host, "liveClaim", input, 409),
+  ]);
+  assert.equal(calls[0].profiles[0].live.claim.through, 1);
+  const selection = (await store.read()).profiles[0].live.claim.id;
+  await post(guest);
+  await post(host);
+  const shared = await run(host, "liveShare", {
+    ...key,
+    request: randomUUID(),
+    text: "first",
+    selection,
+  });
+  assert.equal(shared.lines[3].automatic, true);
+  assert.equal(shared.lines[3].through, 1);
+  const next = await run(host, "liveClaim", { ...key, seen: 1, through: 3 });
+  assert.equal(next.profiles[0].live.claim.from, 2);
+  await run(host, "liveShare", {
+    ...key,
+    request: randomUUID(),
+    text: "second",
+    selection: next.profiles[0].live.claim.id,
+  });
+  await run(host, "liveClaim", { ...key, seen: 3, through: 5 }, 409);
+});
+for (const how of ["liveStop", "remove", "withdraw", "close", "expire"]) {
+  test("late live reply is rejected after " + how, async () => {
+    const { run, key, post, offer, advance } = await paired({
+      automatic: true,
+      rehearsal: true,
+    });
+    await run(guest, "liveAccept", key);
+    await post(guest);
+    const claim = await run(host, "liveClaim", { ...key, seen: 0, through: 1 });
+    const selection = claim.profiles[0].live.claim.id;
+    if (how === "expire") {
+      advance(74000);
+      await run(host, "livePulse", key);
+      advance(75001);
+      await run(host, "livePulse", key, 409);
+      assert.equal((await run(guest, "view")).profiles[0].live, undefined);
+    } else await run(how === "close" ? host : guest, how, key);
+    if (how === "liveStop") {
+      const session = await offer();
+      await run(guest, "liveAccept", { ...key, session });
+      await run(guest, "liveStop", key, 409);
+    }
+    await run(
+      host,
+      "liveShare",
+      { ...key, selection, text: "late", request: randomUUID() },
+      ["withdraw", "close"].includes(how) ? 403 : 409,
+    );
+    assert(!(await run(host, "view")).lines?.some((l) => l.text === "late"));
+  });
+}

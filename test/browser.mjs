@@ -1,3 +1,4 @@
+import { liveFixture } from "./live-browser.mjs";
 import { hosted } from "./hosted-browser.mjs";
 import { chromium } from "playwright";
 import { start } from "../scripts/local.mjs";
@@ -50,6 +51,8 @@ try {
       value: { writeText: async (value) => (window.copiedFixture = value) },
     }),
   );
+  assert.equal(await g.inputValue("#question"), "");
+  assert((await g.inputValue("#packet")).includes("last speaker"));
   await g.fill("#question", "private-draft");
   const prompt = await g.inputValue("#packet");
   await g.click("#copy");
@@ -117,7 +120,7 @@ try {
   );
   await h.close();
   await g.close();
-  await hosted(browser);
+  await hosted(browser, liveFixture());
 } finally {
   await browser.close();
   server.close();

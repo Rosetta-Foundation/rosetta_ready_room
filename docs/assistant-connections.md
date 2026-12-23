@@ -21,7 +21,7 @@ The first release still has two people. Either person may bring zero, one or sev
 | --- | --- | --- |
 | Manual, available today | Any conversation the person chooses | Owner copies the reviewed prompt into their app or uses device sharing. |
 | Native client with MCP, proposed first | Owner opens a new or existing chat in a compatible client | Owner asks the assistant there to fetch a specific approved selection. The room has no handle to that chat. |
-| Paired device, proposed experiment | Device can offer a new session or a pinned existing thread if supported | Owner confirms the exact request on their device. The local client starts the turn after revalidation. |
+| Paired device, hosted pilot | Device can offer a new session or a pinned existing thread if supported | The owner confirms a private request or both people agree to [live mode](hosted-pilot.md#live-text-conversation). The paired host initiates each turn. |
 | Local inference, proposed | Owner selects a local model and, if available, a local history | Owner starts a consultation on the paired device. A model without history receives only the approved input. |
 
 An existing conversation can work through MCP simply because the owner chooses it in their native client. **Selecting that same conversation from a web app requires an additional integration.** Offer a thread picker only on a capable local device. A subscription login, model name or copied prompt cannot reproduce a conversation’s history.

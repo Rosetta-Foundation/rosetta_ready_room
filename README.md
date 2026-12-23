@@ -1,6 +1,6 @@
 # Rosetta Ready Room
 
-A private text pilot for a host and one guest. Each person can bring an assistant into the conversation by reviewing and sharing text. This repository is independent of any personal workspace, chat history or credentials.
+A private text pilot for a host and one guest. Each person can bring an assistant into the conversation by reviewing and sharing text. The [hosted live mode](docs/hosted-pilot.md#live-text-conversation) supports owner-initiated contributions with either automatic posting or review after both participants opt in. This repository is independent of any personal workspace, chat history or credentials.
 
 **[Delivery plan](docs/delivery-plan.md)** · See what works locally, how to test the first remote room, and how participant-owned assistants and Chronicle fit together.
 

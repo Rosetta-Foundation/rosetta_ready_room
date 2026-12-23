@@ -15,10 +15,22 @@ The host alone can invite. The service reserves the room before contacting Cogni
 The ordinary room supports manual copy and review. A private companion can open the site on the host’s computer with a temporary pairing in a URL fragment. Only launch a companion you trust. Never share the launcher or its pairing link. The deployed code contains no private companion, workspace path, personal thread identifier, provider key or archive connection.
 
 1. Open the paired host tab. Select **Propose Addi on this Mac**. The guest sees the destination and whether existing context may be used. The guest can decline or revoke.
-2. Send messages normally. Choose **Ask Addi**, inspect the range, then **Approve selection**. Enter your question for your own participation.
+2. Send messages normally. Choose **Ask Addi**, inspect the range, then **Approve selection**. Leave the private question blank for a draft responding to the last speaker in that selection. Enter a question if you want a different focus. Both options require your confirmation.
 3. **Review with Addi** opens a separate window on loopback. The companion checks pairing and asks for private confirmation. The browser rechecks current permission before passing the range, confirming dispatch and accepting the returned draft. The companion may show owner-selected reference material privately. Review what will enter the existing client conversation. The client can retain its own history.
 4. Return only a draft you want to review in the host tab. The guest sees nothing until the owner selects **Post reviewed reply**. Mark any edits. New messages after selection require review. The server checks ownership, selection expiry and current consent on publication.
 5. If the window cannot open, the client is busy or consent changes, check the private client before retrying. Never resend automatically. Use manual copy only for an authorized destination. Revocation can block subsequent sharing but cannot retract an already dispatched request.
+
+## Live text conversation
+
+1. Use an updated, paired desktop companion. After the guest approves the desktop assistant, finish or cancel any pending private selection. Choose **Go live** above the messages.
+2. The host chooses whether to attach the invitation questions and whether to post replies automatically. Review is the default. The existing conversation has private history. An automatic reply can expose private details before anyone reviews it. Keep the room and companion window open.
+3. The guest checks the displayed settings and chooses **Agree and start** or **Decline**. Only new human messages after acceptance are eligible. Earlier history in the existing client still applies. Automated replies are labeled in the transcript.
+4. Send a host message to request a contribution. If the guest spoke last, the host can choose **Bring Addi in** to include their words as context. The guest cannot initiate requests against the host’s personal plan. Use **Solo rehearsal** exclusively when the same person operates both seats. See the [plan usage terms, section 3.1](https://openai.com/policies/sign-in-with-chatgpt-terms/).
+5. Either participant can choose **Disconnect** to return to ordinary chat. A stopped session cannot publish an outstanding reply. Disconnect cannot retract material already delivered. When reopening, check the private client for any unfinished turn before consenting again.
+
+The host tab groups adjacent messages, waits for the paired conversation to become idle and sends one range at a time. The service checks the live agreement, cursor and range again on dispatch and matches the outstanding claim on publication. A new message during a reply remains available for the following turn. Other assistant messages never become new requests.
+
+A host heartbeat renews the agreement every 20 seconds. Without renewal, the service stops accepting it after 75 seconds or at room expiry, whichever comes first. Closing the popup, losing the pairing or an uncertain result stops automatic delivery. After a reload, disconnect any remaining agreement and start a new one. Manual review remains available outside live mode.
 
 ## Deployment checks
 
