@@ -495,3 +495,31 @@ dialog .actions {
     height: max(230px, 100dvh - 472px);
   }
 }
+#invited {
+  padding: 12px 18px;
+  background: #eff4ee;
+  border-radius: 14px;
+  margin-top: 16px;
+}
+#invited button {
+  background: #17665a;
+  color: #fff;
+  margin: 8px 0;
+}
+#deadline {
+  font-size: 13px;
+}
+#guestLabel {
+  font-weight: 600;
+  font-size: 14px;
+}
+#setup .check {
+  font-size: 14px;
+}
+#propose {
+  background: #20434a;
+}
+#desktop {
+  flex: 1 0 100%;
+  background: #20434a;
+}

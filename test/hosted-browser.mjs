@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { build } from "../dist/app.js";
 import { MemoryRepository } from "../dist/memory-repository.js";
 
-export async function hosted(browser) {
+export async function hosted(browser, desktop) {
   const site = "https://room.invalid",
     domain = "https://login.invalid",
     api = "https://api.invalid",
@@ -13,7 +13,13 @@ export async function hosted(browser) {
   const host = randomUUID(),
     guest = randomUUID(),
     store = new MemoryRepository();
-  const service = build({ host, uuid: randomUUID, now: Date.now }, store);
+  const service = build({ host, uuid: randomUUID, now: Date.now }, store, {
+    async resolve(email, notify) {
+      assert.equal(email, "reader+test@example.com");
+      assert.equal(notify, true);
+      return { subject: guest, invitation: "email" };
+    },
+  });
   const errors = [];
   const files = new Map([
     ["/", "index.html"],
@@ -85,16 +91,19 @@ export async function hosted(browser) {
       if (url.pathname !== "/favicon.ico") errors.push("Unexpected route");
       return route.abort();
     });
-    await page.goto(site);
+    await page.goto(sub === host && desktop ? desktop.url : site);
     await page.click("#login");
     await page.click("a");
     await page.waitForURL(site + "/");
     return { page, expire: () => (expire = true), drop: () => (drop = true) };
   }
   const [h, g] = await Promise.all([join(host), join(guest)]);
-  await h.page.fill("#guest", guest);
+  await h.page.fill("#guest", "reader+test@example.com");
+  await h.page.check("#notify");
+  h.page.once("dialog", (d) => d.accept());
   await h.page.check("#offer");
   await h.page.click("#setup button");
+  await h.page.getByText(/Invitation requested/).waitFor();
   await g.page.check("#accept");
   await g.page.click("#join");
   await g.page.waitForSelector("#text");
@@ -107,6 +116,7 @@ export async function hosted(browser) {
   await g.page.click("#send");
   await h.page.getByText("one delivery").waitFor();
   assert.equal((await store.read()).lines.length, 1);
+  if (desktop) await desktop.review(h.page, g.page, store);
   const outsider = await join(randomUUID());
   await outsider.page.getByText("Access ended").waitFor();
   assert.equal(await outsider.page.locator("article").count(), 0);

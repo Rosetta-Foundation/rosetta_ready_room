@@ -1,4 +1,5 @@
-import { inject, injectable } from "inversify";
+import { normalizeEmail, type IGuestDirectory } from "./guest-directory.js";
+import { inject, injectable, optional } from "inversify";
 import type { IRoomRepository } from "./room-repository.js";
 import {
   ROOM_TOKENS as T,
@@ -38,6 +39,9 @@ export class RoomService implements IRoomService {
   constructor(
     @inject(T.store) private readonly _store: IRoomRepository,
     @inject(T.config) private readonly _config: Config,
+    @inject(T.directory)
+    @optional()
+    private readonly _directory?: IGuestDirectory,
   ) {}
   async execute({ subject, input }: Call): Promise<Result> {
     const { op } = input;
@@ -49,7 +53,70 @@ export class RoomService implements IRoomService {
       const active = prior && !prior.closed && prior.expires * 1000 > now;
       if (!active) {
         if (op === "view")
-          return ok({ status: host ? "setup" : "waiting", subject });
+          return ok({
+            status: host ? "setup" : "waiting",
+            ...(this._directory ? { emailInvites: true } : { subject }),
+          });
+        if (op === "invite" && host && this._directory) {
+          const email = normalizeEmail(input.email);
+          if (!email || typeof input.notify !== "boolean") return invalid;
+          // Reserve the only seat before making a call that can deliver email.
+          const pending: Room = {
+            id: this._config.uuid(),
+            version: 1,
+            host: subject,
+            guest: "",
+            inviting: true,
+            joined: false,
+            closed: false,
+            lines: [],
+            assistants: input.assistants === true,
+            expires: Math.floor(now / 1000) + 45,
+          };
+          if (!(await this._store.save(pending, prior))) return conflict;
+          const release = async (result: Result) => {
+            await this._store.save(
+              {
+                ...pending,
+                version: 2,
+                closed: true,
+                host: "",
+                assistants: false,
+              },
+              pending,
+            );
+            return result;
+          };
+          let identity;
+          try {
+            identity = await this._directory.resolve(email, input.notify);
+          } catch {
+            return release(
+              error(
+                503,
+                "Could not confirm guest access. Check the address and retry. An email may already have been sent.",
+              ),
+            );
+          }
+          if (!uuid(identity.subject) || identity.subject === subject)
+            return release(
+              error(400, "Use a different email address for the guest."),
+            );
+          if (this._config.now() >= pending.expires * 1000)
+            return release(conflict);
+          const next = {
+            ...pending,
+            inviting: false,
+            guest: identity.subject,
+            invitation: identity.invitation,
+            version: 2,
+            expires: Math.floor(now / 1000) + 7200,
+          };
+          return (await this._store.save(next, pending))
+            ? this.view(next, true)
+            : conflict;
+        }
+        if (this._directory && op === "open") return denied;
         if (op !== "open" || !host) return denied;
         if (!uuid(input.guest) || input.guest === subject) return invalid;
         const next: Room = {
@@ -71,6 +138,10 @@ export class RoomService implements IRoomService {
         (!host && prior.guest !== subject)
       )
         return denied;
+      if (prior.inviting)
+        return op === "view"
+          ? ok({ status: "preparing", role: "host", emailInvites: true })
+          : conflict;
       if (op === "view") return this.view(prior, host);
       if (input.id !== prior.id) return denied;
       const next = structuredClone(prior);
@@ -108,6 +179,15 @@ export class RoomService implements IRoomService {
             (mcp && !this._config.localMcp)
           )
             return invalid;
+          if (
+            input.desktop === true &&
+            (!host ||
+              name !== "Addi" ||
+              destination !== "Codex" ||
+              !existing ||
+              mcp)
+          )
+            return denied;
           const mine = profiles.filter((p) => p.owner === owner);
           if (
             mine.length >= 4 ||
@@ -124,6 +204,7 @@ export class RoomService implements IRoomService {
             destination,
             existing,
             mcp,
+            ...(input.desktop === true ? { desktop: true } : {}),
             approved: false,
             progress: 0,
           });
@@ -235,7 +316,11 @@ export class RoomService implements IRoomService {
       role: host ? "host" : "guest",
     };
     if (!room.joined)
-      return ok({ ...base, status: host ? "invited" : "consent" });
+      return ok({
+        ...base,
+        ...(host && room.invitation ? { invitation: room.invitation } : {}),
+        status: host ? "invited" : "consent",
+      });
     const profiles = (room.profiles ?? []).map(
       ({ selection, progress, ...p }) => {
         if (p.owner !== base.role) return p;
