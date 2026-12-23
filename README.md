@@ -2,6 +2,8 @@
 
 A private text pilot for a host and one guest. Each person can bring an assistant into the conversation by reviewing and sharing text. This repository is independent of any personal workspace, chat history or credentials.
 
+**[Delivery plan](docs/delivery-plan.md)** · See what works locally, how to test the first remote room, and how participant-owned assistants and Chronicle fit together.
+
 ## Try it locally
 
 Use Node 24 and Bun 1.3 or newer. Run `bun install --frozen-lockfile`. On macOS, double-click **Open local pilot.command**. Alternatively run `bun run start` and open the two private links in separate browser contexts. Both links are bearer credentials for a loopback simulation. Keep them on this machine. Closing the terminal stops the local process.
