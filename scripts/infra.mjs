@@ -66,7 +66,7 @@ const headers = new cf.ResponseHeadersPolicy(stack, "Headers", {
   securityHeadersBehavior: {
     contentSecurityPolicy: {
       contentSecurityPolicy:
-        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.execute-api." +
+        "default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.execute-api." +
         stack.region +
         ".amazonaws.com " +
         loginOrigin +

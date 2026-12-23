@@ -92,12 +92,25 @@ function stop(message) {
     "This tab no longer has access. Sign in again to check for another invitation.";
   $("people").textContent = "Session ended";
 }
+function addiAvatar() {
+  const badge = node("span", "⛯");
+  badge.className = "addi-avatar";
+  badge.setAttribute("aria-hidden", "true");
+  const image = new Image();
+  image.alt = "";
+  image.onload = () => badge.replaceChildren(image);
+  image.src = "/addi.png";
+  return badge;
+}
+$("liveLabel").parentElement.prepend(addiAvatar());
 function lineView(line, number) {
   const row = node("article", ""),
     body = node("div", "");
   row.className = line.role;
   row.append(
-    node("b", line.role.endsWith("assistant") ? "✳" : names[line.role][0]),
+    line.role === "host-assistant" && (line.name ?? "Addi") === "Addi"
+      ? addiAvatar()
+      : node("b", line.role.endsWith("assistant") ? "✳" : names[line.role][0]),
     body,
   );
   const time = node("time", new Date(line.at).toLocaleTimeString());
@@ -477,8 +490,13 @@ function controls(room) {
         own ? "Remove" : p.approved ? "Revoke" : "Decline",
         "quiet",
       );
+      const label = node(
+        "strong",
+        p.name + " · " + (own ? "Yours" : names[p.owner]),
+      );
+      if (p.owner === "host" && p.name === "Addi") label.prepend(addiAvatar());
       box.append(
-        node("strong", p.name + " · " + (own ? "Yours" : names[p.owner])),
+        label,
         node("p", describe(p)),
         node(
           "p",

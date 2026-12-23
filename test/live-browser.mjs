@@ -36,6 +36,7 @@ export function liveFixture() {
       popup.on("console", (message) => {
         if (message.type() === "log") batches.push(JSON.parse(message.text()));
       });
+      await guest.locator("#live .addi-avatar img").waitFor();
       await guest.click("#acceptLive");
       await guest.fill("#text", "A new message");
       await guest.click("#send");

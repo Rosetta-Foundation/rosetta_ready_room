@@ -78,6 +78,17 @@ try {
   await h.fill("#answer", "A *different* question.");
   await h.click("#publish");
   await g.waitForSelector(".host-assistant");
+  for (const page of [h, g]) {
+    const avatar = page.locator(".host-assistant .addi-avatar img");
+    await avatar.waitFor();
+    assert.equal(await avatar.evaluate((img) => img.naturalWidth), 160);
+    assert.equal(await avatar.getAttribute("src"), "/addi.png");
+    assert.equal(
+      await page.locator(".guest-assistant img, .host img, .guest img").count(),
+      0,
+    );
+    assert.equal(await page.locator("#profiles .addi-avatar").count(), 1);
+  }
   assert(await g.evaluate(() => document.body.scrollWidth <= innerWidth));
   await h.screenshot({ path: "dist/host.png", fullPage: true });
   await g.screenshot({ path: "dist/guest.png", fullPage: true });

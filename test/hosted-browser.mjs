@@ -25,6 +25,7 @@ export async function hosted(browser, desktop) {
     ["/", "index.html"],
     ["/client.js", "client.js"],
     ["/room.css", "room.css"],
+    ["/addi.png", "addi.png"],
   ]);
   async function join(sub) {
     const page = await browser.newPage();

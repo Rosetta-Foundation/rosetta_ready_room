@@ -17,7 +17,7 @@ export async function start() {
   const a = secret(),
     b = secret();
   const files = new Map(
-    ["index.html", "client.js", "room.css"].map((f) => [
+    ["index.html", "client.js", "room.css", "addi.png"].map((f) => [
       "/" + f,
       readFileSync("dist/site/" + f),
     ]),
@@ -27,10 +27,10 @@ export async function start() {
     const reply = (status, data, type = "application/json") => {
       res.writeHead(status, {
         "Cache-Control": "no-store",
-        "Content-Type": type + "; charset=utf-8",
+        "Content-Type": type === "image/png" ? type : type + "; charset=utf-8",
         "Referrer-Policy": "no-referrer",
         "Content-Security-Policy":
-          "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+          "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
       });
       res.end(Buffer.isBuffer(data) ? data : JSON.stringify(data));
     };
@@ -44,7 +44,9 @@ export async function start() {
           ? "text/javascript"
           : path.endsWith(".css")
             ? "text/css"
-            : "text/html",
+            : path.endsWith(".png")
+              ? "image/png"
+              : "text/html",
       );
     if (req.method === "GET" && path === "/config.json")
       return reply(200, { local: true, api: origin });

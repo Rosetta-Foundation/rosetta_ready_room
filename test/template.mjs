@@ -31,6 +31,7 @@ assert.equal(
 assert(!JSON.stringify(template).includes("localhost"));
 assert.equal(one("AWS::ApiGatewayV2::Route").RouteKey, "POST /room");
 assert.deepEqual(readdirSync("dist/site").sort(), [
+  "addi.png",
   "client.js",
   "index.html",
   "room.css",
@@ -77,6 +78,11 @@ assert.deepEqual(directoryStatements[0].Resource, {
 });
 const headers = JSON.stringify(one("AWS::CloudFront::ResponseHeadersPolicy"));
 assert(headers.includes("LoginPrefix"));
+assert(headers.includes("img-src 'self';"));
+assert.deepEqual(
+  readFileSync("dist/site/addi.png"),
+  readFileSync("public/addi.png"),
+);
 assert(
   !headers.includes(
     Object.keys(template.Resources).find(
