@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 const template = JSON.parse(
   readFileSync("cdk.out/ReadyRoomSandbox.template.json"),
@@ -29,4 +29,26 @@ assert.equal(
   true,
 );
 assert(!JSON.stringify(template).includes("localhost"));
-console.log("Sandbox template checks passed.");
+assert.equal(one("AWS::ApiGatewayV2::Route").RouteKey, "POST /room");
+assert.deepEqual(readdirSync("dist/site").sort(), [
+  "client.js",
+  "index.html",
+  "room.css",
+]);
+assert.deepEqual(readdirSync("dist/api").sort(), ["index.js", "package.json"]);
+for (const asset of ["dist/site/client.js", "dist/api/index.js"]) {
+  const content = readFileSync(asset, "utf8");
+  for (const marker of [
+    "/read-selection",
+    "x-selection",
+    "StdioServerTransport",
+    "scripts/mcp.mjs",
+    "outside-left",
+    "private-draft",
+  ])
+    assert(
+      !content.includes(marker),
+      asset + " must exclude local connectors and test data",
+    );
+}
+console.log("Sandbox template and artifact checks passed.");

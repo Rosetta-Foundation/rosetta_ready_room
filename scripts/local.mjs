@@ -1,3 +1,4 @@
+import { grants } from "./grants.mjs";
 import { execFile } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -9,7 +10,7 @@ export async function start() {
   const host = randomUUID(),
     guest = randomUUID();
   const app = build(
-    { host, now: Date.now, uuid: randomUUID },
+    { host, localMcp: true, now: Date.now, uuid: randomUUID },
     new MemoryRepository(),
   );
   const secret = () => randomBytes(32).toString("base64url");
@@ -21,7 +22,7 @@ export async function start() {
       readFileSync("dist/site/" + f),
     ]),
   );
-  let origin;
+  let origin, connector;
   const server = createServer(async (req, res) => {
     const reply = (status, data, type = "application/json") => {
       res.writeHead(status, {
@@ -47,6 +48,21 @@ export async function start() {
       );
     if (req.method === "GET" && path === "/config.json")
       return reply(200, { local: true, api: origin });
+    if (
+      req.method === "POST" &&
+      path === "/read-selection" &&
+      !req.headers.origin
+    ) {
+      try {
+        const lines = await connector.read(
+          req.headers["x-selection"],
+          req.headers.authorization,
+        );
+        return lines ? reply(200, lines) : reply(403, {});
+      } catch {
+        return reply(503, {});
+      }
+    }
     const sub =
       req.headers.authorization === "Bearer " + a
         ? host
@@ -69,6 +85,13 @@ export async function start() {
         if (raw.length > 20000) return reply(413, {});
       }
       const { status, body } = await app.handle(sub, raw);
+      if (status === 200) {
+        try {
+          connector.attach(sub, body);
+        } catch {
+          body.connectorUnavailable = true;
+        }
+      }
       reply(status, body);
     } catch {
       reply(500, {});
@@ -76,6 +99,8 @@ export async function start() {
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   origin = "http://127.0.0.1:" + server.address().port;
+  connector = grants(app, origin);
+  server.once("close", connector.cleanup);
   return { server, host: origin + "/#" + a, guest: origin + "/#" + b };
 }
 if (
@@ -97,5 +122,7 @@ if (
       "\nGuest",
       guest,
     );
+  for (const signal of ["SIGINT", "SIGTERM"])
+    process.once(signal, () => server.close());
   setTimeout(() => server.close(), 7200000).unref();
 }

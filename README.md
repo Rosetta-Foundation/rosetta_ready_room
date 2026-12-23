@@ -13,8 +13,8 @@ Use Node 24 and Bun 1.3 or newer. Run `bun install --frozen-lockfile`. On macOS,
 1. Copy the guest account ID from the waiting screen. Enter it in the host tab. In a remote session verify it directly with the intended guest.
 2. The host may offer assistant sharing. The guest can decline and still join. Both participants must opt in to enable the assistant controls.
 3. Send a few messages with Enter. Shift+Enter inserts a new line. The server records arrival time and intervals. The time label uses the viewer’s local clock zone. Gaps convey no motive.
-4. On the host side choose **Ask Addi**. On the guest side choose **Ask my assistant**. Review the frozen transcript and write your own question. Copy the prompt or use the device’s share sheet with a compatible app. The prompt contains the entire shared conversation up to that point, including previous assistant contributions. It omits drafts, account identifiers and room credentials. Anyone can still type private material into a message, so review it before sharing.
-5. Review the response for private information. Paste only the material you want the other participant to see and choose **Post reviewed reply**. The server labels the sharing participant. It cannot authenticate a manually submitted response as a particular model’s output.
+4. Choose **Add an assistant**, enter its public name and destination, and declare whether it has an existing conversation. The other person can allow or decline that destination. Only the owner gets an Ask button. Each person may have up to four assistants.
+5. Choose **Ask** for your assistant. Review the range, choose **Approve selection** and ask your question privately. Use **Copy prompt**, the device share sheet or the optional [local read-only MCP client](docs/local-rehearsal.md#try-the-local-connector). Paste only the reply you want both people to see. Mark edits and choose **Post reviewed reply**. Attribution and edits are self-reported. The room cannot verify model authorship.
 6. Either person can end the session. The host’s revoke action ends this two-person room and clears the active record. Copies already received, clipboard contents, separate AI histories and offline screens are outside the room’s control.
 
 ## Boundaries
@@ -27,7 +27,7 @@ Use Node 24 and Bun 1.3 or newer. Run `bun install --frozen-lockfile`. On macOS,
 
 ## Verification
 
-Run `bun run test` for session behavior and the browser authorization callback with test data. Run `bun run smoke` with local Chrome available for a desktop host and phone-sized guest in isolated browser contexts. Screenshots go into ignored `dist/`. Run `bun run synth && node test/template.mjs` to generate the sandbox template and inspect its guardrails. These checks use no live Cognito account, external AI or production transcript.
+Run `bun run rehearse` for the [full offline rehearsal and recovery checklist](docs/local-rehearsal.md). It requires local Chrome and the Codex CLI. Run `bun run test` for session behavior and the browser authorization callback with test data. Run `bun run smoke` with local Chrome available for a desktop host and phone-sized guest in isolated browser contexts. Screenshots go into ignored `dist/`. Run `bun run synth && node test/template.mjs` to generate the sandbox template and inspect its guardrails. These checks use no live Cognito account, external AI or production transcript.
 
 ## Sandbox deployment plan
 
@@ -38,4 +38,4 @@ This CDK project synthesizes a private S3 origin, CloudFront, an admin-created-o
 3. Provision disposable Cognito users. Verify email code delivery, obtain the host’s subject directly from the pool, then update **HostSubject**. Use the stack’s **WebUrl** for the sign-in callback. No custom domain is required.
 4. Verify real login, logout, forwarded links, access revocation during a send, expiry, retention, storage clearing and cross-account isolation on separate devices. Test billing and log redaction before inviting anyone. Close rooms and verify cleanup. Review retained resources such as the static bucket and user pool when tearing down the sandbox.
 
-No live deployment or email delivery has been verified.
+The [first sandbox deployment](docs/releases/2026-12-23.md) reached the managed login page. Email delivery and a full remote session still need verification.

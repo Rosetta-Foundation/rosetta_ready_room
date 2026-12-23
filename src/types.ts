@@ -6,7 +6,31 @@ export const ROOM_TOKENS = {
   table: Symbol.for("RoomTable"),
 } as const;
 export type Role = "host" | "guest" | "host-assistant" | "guest-assistant";
+export type Selection = {
+  id: string;
+  from: number;
+  through: number;
+  expiresAt: number;
+};
+export type Profile = {
+  id: string;
+  owner: "host" | "guest";
+  name: string;
+  destination: string;
+  existing: boolean;
+  mcp: boolean;
+  approved: boolean;
+  progress: number;
+  selection?: Selection;
+};
 export type Line = {
+  attribution?: {
+    name: string;
+    profile: string;
+    selection: string;
+    edited: boolean;
+    from: number;
+  };
   role: Role;
   at: number;
   text: string;
@@ -25,8 +49,14 @@ export type Room = {
   lines: Line[];
   assistants: boolean;
   closed: boolean;
+  profiles?: Profile[];
 };
-export type Config = { host: string; now: () => number; uuid: () => string };
+export type Config = {
+  localMcp?: boolean;
+  host: string;
+  now: () => number;
+  uuid: () => string;
+};
 export type Input = {
   op?: unknown;
   id?: unknown;
@@ -36,6 +66,15 @@ export type Input = {
   request?: unknown;
   assistants?: unknown;
   through?: unknown;
+  from?: unknown;
+  seen?: unknown;
+  edited?: unknown;
+  name?: unknown;
+  destination?: unknown;
+  existing?: unknown;
+  mcp?: unknown;
+  profile?: unknown;
+  selection?: unknown;
 };
 export type Result = { status: number; body: Record<string, unknown> };
 export type Call = { subject: string; input: Input };

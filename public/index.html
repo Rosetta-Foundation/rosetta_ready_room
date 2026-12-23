@@ -24,6 +24,7 @@
           <h2 id="title">Connecting…</h2>
           <p id="intro"></p>
           <code id="subject" hidden></code>
+          <button id="copyId" class="quiet" hidden>Copy account ID</button>
           <form id="setup" hidden>
             <label
               >Guest’s verified account ID<input
@@ -31,15 +32,14 @@
                 required
                 autocomplete="off" /></label
             ><label class="check"
-              ><input type="checkbox" id="offer" /> Allow both of us to share
-              conversation text with our own assistants if the guest
-              agrees.</label
+              ><input type="checkbox" id="offer" /> Let either person propose
+              assistants. Both must approve each destination.</label
             ><button>Open room</button>
           </form>
           <label class="check" id="consent" hidden
-            ><input type="checkbox" id="accept" /> Allow both of us to share
-            conversation text with our own assistants. Their providers may
-            retain copies. Leave unchecked for human chat only.</label
+            ><input type="checkbox" id="accept" /> Allow assistant proposals.
+            Both must approve each destination. Providers may retain copies.
+            Leave unchecked for human chat only.</label
           >
           <button id="login" hidden>Sign in</button
           ><button id="join" hidden>I agree · Join room</button>
@@ -48,10 +48,14 @@
           <div class="bar">
             <span>Temporal Loom · local time</span><span id="expiry"></span>
           </div>
+          <button class="quiet" hidden id="jump"></button>
           <div id="thread" role="log" aria-live="polite"></div>
           <div class="bar">
-            <span id="count"></span
-            ><button id="ask" disabled>Ask Addi ↗</button>
+            <span id="count"></span>
+            <div id="consult" hidden>
+              <select aria-label="My assistant" id="choose"></select
+              ><button id="ask" disabled>Ask ↗</button>
+            </div>
           </div>
           <form id="composer">
             <textarea
@@ -83,14 +87,51 @@
           <button class="danger" id="leave" hidden>Leave &amp; close</button>
           <button class="quiet" id="logout" hidden>Sign out</button>
         </section>
-        <section class="context">
-          <small>SHARED CONTEXT</small>
-          <h2>Your assistant</h2>
+        <section class="context" id="context" hidden>
+          <small>ASSISTANTS</small>
+          <h2>Who can help</h2>
           <p>
-            Each person controls their own AI. With mutual permission, review
-            the conversation, share it with your assistant and bring back a
-            response. No automatic sends.
+            Both people approve each destination. Only the owner can ask.
+            Providers may keep copies and charge for use.
           </p>
+          <div id="profiles" aria-live="polite"></div>
+          <details id="adding">
+            <summary>Add an assistant</summary>
+            <form id="add">
+              <label
+                >Assistant name<input
+                  id="name"
+                  required
+                  maxlength="40"
+                  placeholder="Addi"
+                  autocomplete="off"
+              /></label>
+              <label
+                >App or provider<input
+                  id="destination"
+                  required
+                  maxlength="40"
+                  placeholder="Codex or local model"
+                  autocomplete="off"
+              /></label>
+              <p>
+                Use a public label. Keep links, credentials and private thread
+                names out.
+              </p>
+              <label class="check"
+                ><input type="checkbox" id="existing" />Use an existing
+                conversation with prior context</label
+              >
+              <label class="check" id="local-mcp" hidden
+                ><input type="checkbox" id="mcp" />Also allow local read-only
+                MCP for this destination</label
+              >
+              <button>Request approval</button>
+            </form>
+          </details>
+          <button id="withdraw" class="danger">
+            Turn off assistant sharing
+          </button>
         </section>
         <section>
           <small>PRIVACY</small>
@@ -105,41 +146,79 @@
     <dialog id="handoff">
       <small>PRIVATE REVIEW</small>
       <h2 id="assistant"></h2>
-      <p>
-        Check the text first. Use your own assistant for your own participation.
-        Messages after this selection stay in the room until your next review.
+      <p id="route"></p>
+      <div class="range">
+        <label
+          >First message<input type="number" min="1" id="from" required
+        /></label>
+        <label
+          >Last message<input type="number" min="1" id="through" required
+        /></label>
+      </div>
+      <div id="preview"></div>
+      <p id="warning">
+        Approve only what you want this assistant to read. Access lasts up to
+        ten minutes. Copies already made cannot be recalled.
       </p>
-      <label
-        >Your question<textarea
-          id="question"
-          rows="2"
-          placeholder="What would you like to ask?"
-        ></textarea>
-      </label>
-      <label
-        >Conversation to share<textarea
-          id="packet"
-          rows="6"
-          readonly
-        ></textarea>
-      </label>
-      <div class="actions">
-        <button id="copy">Copy prompt</button
-        ><button class="quiet" id="share" hidden>Share via device</button>
+      <button id="approve">Approve selection</button>
+      <div id="approved" hidden>
+        <p id="until"></p>
+        <details id="connection" hidden>
+          <summary>Connect a local MCP client</summary>
+          <p>
+            Use this temporary configuration on this computer only. Keep the
+            file private. Ask your client to call read_selection with this
+            selection ID. Only quoted messages are returned. Ask your question
+            in that client.
+          </p>
+          <code id="key"></code
+          ><textarea
+            id="settings"
+            rows="5"
+            aria-label="MCP configuration"
+            readonly
+          ></textarea>
+        </details>
+        <label
+          >Your private question<textarea id="question" rows="2"></textarea>
+        </label>
+        <details>
+          <summary>Preview full manual prompt</summary>
+          <textarea
+            id="packet"
+            aria-label="Manual prompt"
+            rows="6"
+            readonly
+          ></textarea>
+        </details>
+        <div class="actions">
+          <button id="copy">Copy prompt</button
+          ><button class="quiet" id="share" hidden>Share via device</button>
+        </div>
+        <label
+          >Reply to share under your name<textarea
+            id="answer"
+            rows="4"
+            maxlength="2500"
+            placeholder="Paste the reply and review it for private details…"
+          ></textarea>
+        </label>
+        <label class="check"
+          ><input id="edited" type="checkbox" />I edited this reply</label
+        >
+      </div>
+      <div id="newer" hidden>
+        <p id="change"></p>
+        <div id="recent"></div>
+        <label class="check"
+          ><input type="checkbox" id="seen" />I reviewed the newer messages and
+          still want to post.</label
+        >
       </div>
       <p id="copied" role="status"></p>
-      <label
-        >Reply to share, attributed to you<textarea
-          id="answer"
-          rows="4"
-          maxlength="2500"
-          placeholder="Paste the reply and review it for private details…"
-        ></textarea>
-      </label>
-      <p id="change"></p>
       <div class="actions">
         <button class="quiet" id="cancel">Cancel</button
-        ><button id="publish">Post reviewed reply</button>
+        ><button id="publish" hidden>Post reviewed reply</button>
       </div>
     </dialog>
   </body>

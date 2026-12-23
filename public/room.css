@@ -385,3 +385,113 @@ article.guest-assistant > b {
 #notice {
   color: #8c4317;
 }
+.context,
+dialog {
+  overflow-wrap: anywhere;
+}
+#profiles > div {
+  border-block-start: 1px solid #cdded2;
+  padding-block: 12px;
+}
+#profiles p {
+  margin: 3px 0;
+}
+#profiles .actions button {
+  font-size: 13px;
+  padding: 7px;
+}
+details {
+  margin-block: 14px;
+}
+summary {
+  cursor: pointer;
+  color: #14574b;
+  font-weight: 600;
+  font-size: 14px;
+}
+#add {
+  font-size: 14px;
+}
+#add input:not([type="checkbox"]),
+select {
+  background: #fffefa;
+}
+#consult,
+.range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#consult {
+  justify-content: flex-end;
+  max-width: 70%;
+}
+#consult button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#choose {
+  font: inherit;
+  padding: 8px;
+  border: 1px solid #c6d6c8;
+  border-radius: 10px;
+  max-width: 140px;
+  color: inherit;
+}
+.range label {
+  flex: 1;
+  min-width: 100px;
+  margin: 0;
+}
+#preview,
+#recent {
+  max-height: 24vh;
+  overflow: auto;
+  border-radius: 10px;
+  background: #edf4ed;
+  padding: 4px 14px;
+}
+#preview p,
+#recent p {
+  white-space: pre-wrap;
+}
+#newer {
+  border-top: 1px solid #d6e2d7;
+  margin-top: 10px;
+}
+#recent {
+  background: #faf1e6;
+}
+dialog .actions {
+  flex-wrap: wrap;
+}
+#approve {
+  margin: 4px 0 14px;
+  width: 100%;
+}
+#settings {
+  font: 12px/1.4 monospace;
+}
+#until {
+  color: #175747;
+  font-weight: 600;
+}
+#copyId {
+  display: block;
+  margin-top: 14px;
+}
+#jump {
+  width: 100%;
+  border-radius: 0;
+  padding-block: 7px;
+}
+@media (max-width: 760px) {
+  time {
+    display: block;
+    margin-left: 0;
+  }
+  #chat:has(#jump:not([hidden])) #thread {
+    height: max(230px, 100dvh - 472px);
+  }
+}

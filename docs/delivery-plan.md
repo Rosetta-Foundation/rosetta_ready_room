@@ -12,8 +12,8 @@
 | --- | --- | --- |
 | Conversation | Two isolated browser contexts, desktop and phone layouts, Markdown, separate drafts, arrival times, ordered sends and retries | Remote identity, delivery under poor network conditions and recovery after a real outage |
 | Admission | Simulated subjects, host admission, guest agreement, close and expiry | Email delivery, device sign-in, revocation during an operation and safe re-entry |
-| Assistants | Both people opt in, review a frozen transcript and manually share a reply under their own seat | Named assistants, owner-authorized delivery, reliable cancellation and verified provenance |
-| Infrastructure | CDK synthesis and template assertions | AWS deployment, live authorization, costs, monitoring and teardown |
+| Assistants | [Local rehearsal](local-rehearsal.md) with named assistants, mutual consent, approved ranges, manual publication, local read-only MCP and synthetic Codex continuity | Remote connections, live model behavior and verified provenance |
+| Infrastructure | CDK synthesis, template assertions and [sandbox deployment checks](releases/2026-12-23.md) | Signed-in authorization, costs, monitoring and teardown |
 | Chronicle | No connection in the public application | Exact, approved excerpts and correction history without access to the private vault |
 
 The current pilot has **one room per stack, two people, two hours, 500 messages and a 240,000-byte state limit**. The first limit reached applies. Keep those boundaries for the first remote trial. The local launcher creates bearer links for a loopback simulation. Never forward those links or expose the local server.
