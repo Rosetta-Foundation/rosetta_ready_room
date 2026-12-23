@@ -1,0 +1,91 @@
+// One per-launch pairing. The fragment is removed before authentication.
+// The companion must prove the pairing before it receives the selected text.
+export function pairDesktop() {
+  const hash = location.hash.slice(1);
+  if (hash.startsWith("desktop=")) {
+    history.replaceState(null, "", location.pathname + location.search);
+    sessionStorage.setItem("desktop", hash.slice(8));
+  }
+  const data = sessionStorage.getItem("desktop") ?? "";
+  const m = /^([1-9]\d{3,4})\.([\w-]{43})\.([\w-]{43})$/.exec(data);
+  if (!m || Number(m[1]) > 65535) return;
+  return { origin: "http://127.0.0.1:" + m[1], proof: m[2], owner: m[3] };
+}
+
+export function reviewOnDesktop(
+  { origin, proof, owner },
+  { payload, valid, note, draft },
+) {
+  const popup = window.open(
+    origin + "/",
+    "_blank",
+    "popup,width=680,height=815",
+  );
+  if (!popup) {
+    note("Allow the review window or use Copy prompt.");
+    return;
+  }
+  let phase = "waiting";
+  note("Waiting for your private review window…");
+  const timer = setTimeout(() => {
+    if (phase === "waiting") {
+      note("Companion unavailable. Relaunch it or use Copy prompt.");
+      stop();
+    }
+  }, 10000);
+  const watch = setInterval(() => {
+    if (popup.closed) {
+      stop();
+      note("Review window closed. No automatic retry.");
+    }
+  }, 1000);
+  function stop() {
+    if (phase === "closed") return;
+    phase = "closed";
+    clearTimeout(timer);
+    clearInterval(watch);
+    window.removeEventListener("message", receive);
+    if (!popup.closed) popup.close();
+  }
+  async function receive(event) {
+    if (
+      event.source !== popup ||
+      event.origin !== origin ||
+      event.data?.proof !== proof
+    )
+      return;
+    const { kind, text } = event.data;
+    if (!(
+      (kind === "ready" && phase === "waiting") ||
+      (kind === "confirm" && phase === "preview") ||
+      (kind === "draft" && phase === "running")
+    ))
+      return;
+    phase = "checking";
+    if (!(await valid()) || phase !== "checking" || popup.closed) {
+      note("Could not reconfirm the selection. Check access and try again.");
+      return stop();
+    }
+    if (kind === "ready") {
+      phase = "preview";
+      popup.postMessage({ kind: "preview", payload, owner }, origin);
+      note("Review the selected text on this Mac. No model request yet.");
+    } else if (kind === "confirm") {
+      phase = "running";
+      popup.postMessage({ kind: "confirmed" }, origin);
+      note(
+        "Check your private client for progress. Nothing posts automatically.",
+      );
+    } else {
+      if (typeof text === "string" && text.trim() && text.length <= 2500) {
+        note(
+          "Private draft received. Check for private material before posting.",
+        );
+        draft(text);
+      } else note("Draft unavailable or too long. Review privately.");
+      stop();
+    }
+  }
+  window.addEventListener("message", receive);
+  return stop;
+}

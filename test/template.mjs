@@ -52,3 +52,35 @@ for (const asset of ["dist/site/client.js", "dist/api/index.js"]) {
     );
 }
 console.log("Sandbox template and artifact checks passed.");
+const poolEntry = Object.entries(template.Resources).find(
+  ([, r]) => r.Type === "AWS::Cognito::UserPool",
+);
+const email = JSON.stringify(
+  poolEntry[1].Properties.AdminCreateUserConfig.InviteMessageTemplate,
+);
+assert(
+  email.includes("{username}") &&
+    email.includes("DomainName") &&
+    !email.includes("{####}"),
+);
+const directoryStatements = Object.values(template.Resources)
+  .filter((r) => r.Type === "AWS::IAM::Policy")
+  .flatMap((r) => r.Properties.PolicyDocument.Statement)
+  .filter((r) => JSON.stringify(r.Action).includes("cognito-idp"));
+assert.equal(directoryStatements.length, 1);
+assert.deepEqual(directoryStatements[0].Action.sort(), [
+  "cognito-idp:AdminCreateUser",
+  "cognito-idp:AdminGetUser",
+]);
+assert.deepEqual(directoryStatements[0].Resource, {
+  "Fn::GetAtt": [poolEntry[0], "Arn"],
+});
+const headers = JSON.stringify(one("AWS::CloudFront::ResponseHeadersPolicy"));
+assert(headers.includes("LoginPrefix"));
+assert(
+  !headers.includes(
+    Object.keys(template.Resources).find(
+      (k) => template.Resources[k].Type === "AWS::Cognito::UserPoolDomain",
+    ),
+  ),
+);

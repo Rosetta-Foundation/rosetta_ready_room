@@ -12,6 +12,7 @@ import {
   aws_cloudfront_origins as origins,
   aws_cognito as auth,
   aws_lambda as lambda,
+  aws_iam as iam,
   aws_apigatewayv2 as http,
   aws_apigatewayv2_authorizers as jwt,
   aws_apigatewayv2_integrations as integrations,
@@ -53,6 +54,14 @@ const login = pool.addDomain("Login", {
   managedLoginVersion: auth.ManagedLoginVersion.NEWER_MANAGED_LOGIN,
 });
 const domain = login.baseUrl();
+// Invitation email references the distribution. Refer to its login prefix
+// parameter here so the distribution doesn't depend on the user pool.
+const loginOrigin =
+  "https://" +
+  domainPrefix.valueAsString +
+  ".auth." +
+  stack.region +
+  ".amazoncognito.com";
 const headers = new cf.ResponseHeadersPolicy(stack, "Headers", {
   securityHeadersBehavior: {
     contentSecurityPolicy: {
@@ -60,7 +69,7 @@ const headers = new cf.ResponseHeadersPolicy(stack, "Headers", {
         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.execute-api." +
         stack.region +
         ".amazonaws.com " +
-        domain +
+        loginOrigin +
         "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
       override: true,
     },
@@ -86,6 +95,16 @@ const cdn = new cf.Distribution(stack, "Web", {
   },
 });
 const site = "https://" + cdn.distributionDomainName;
+pool.node.defaultChild.addPropertyOverride(
+  "AdminCreateUserConfig.InviteMessageTemplate",
+  {
+    EmailSubject: "Join a private Rosetta Ready Room",
+    EmailMessage:
+      '<p>You have been invited to a private Rosetta conversation.</p><p><a href="' +
+      site +
+      '/">Open Ready Room</a> and sign in as {username} with the email code you request. The room expires two hours after opening.</p><p>Check the invitation with your host. If you did not expect it, ignore this message. Never share a sign-in code.</p>',
+  },
+);
 const client = pool.addClient("Browser", {
   generateSecret: false,
   preventUserExistenceErrors: true,
@@ -125,10 +144,17 @@ const fn = new lambda.Function(stack, "Handler", {
   }),
   environment: {
     HOST_SUB: host.valueAsString,
+    POOL: pool.userPoolId,
     CLIENT_ID: client.userPoolClientId,
     TABLE: table.tableName,
   },
 });
+fn.addToRolePolicy(
+  new iam.PolicyStatement({
+    actions: ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser"],
+    resources: [pool.userPoolArn],
+  }),
+);
 table.grant(fn, "dynamodb:GetItem", "dynamodb:PutItem");
 const api = new http.HttpApi(stack, "Api", {
   corsPreflight: {

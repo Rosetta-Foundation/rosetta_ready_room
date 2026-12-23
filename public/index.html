@@ -27,15 +27,21 @@
           <button id="copyId" class="quiet" hidden>Copy account ID</button>
           <form id="setup" hidden>
             <label
-              >Guest’s verified account ID<input
-                id="guest"
-                required
-                autocomplete="off" /></label
+              ><span id="guestLabel">Guest’s verified account ID</span
+              ><input id="guest" required autocomplete="off" /></label
             ><label class="check"
               ><input type="checkbox" id="offer" /> Let either person propose
               assistants. Both must approve each destination.</label
-            ><button>Open room</button>
+            ><label class="check" hidden id="notifyLabel"
+              ><input id="notify" type="checkbox" />Email a sign-in link to a
+              new guest. Returning guests can use the same room link.</label
+            ><button id="open">Open room</button>
           </form>
+          <div id="invited" hidden>
+            <p id="delivery"></p>
+            <p id="deadline"></p>
+            <button id="copyInvite" class="quiet">Copy invitation</button>
+          </div>
           <label class="check" id="consent" hidden
             ><input type="checkbox" id="accept" /> Allow assistant proposals.
             Both must approve each destination. Providers may retain copies.
@@ -95,6 +101,7 @@
             Providers may keep copies and charge for use.
           </p>
           <div id="profiles" aria-live="polite"></div>
+          <button id="propose" hidden>Propose Addi on this Mac</button>
           <details id="adding">
             <summary>Add an assistant</summary>
             <form id="add">
@@ -180,7 +187,11 @@
           ></textarea>
         </details>
         <label
-          >Your private question<textarea id="question" rows="2"></textarea>
+          >Your private question<textarea
+            id="question"
+            maxlength="2500"
+            rows="2"
+          ></textarea>
         </label>
         <details>
           <summary>Preview full manual prompt</summary>
@@ -192,7 +203,8 @@
           ></textarea>
         </details>
         <div class="actions">
-          <button id="copy">Copy prompt</button
+          <button id="desktop" hidden>Review with Addi ↗</button
+          ><button id="copy">Copy prompt</button
           ><button class="quiet" id="share" hidden>Share via device</button>
         </div>
         <label

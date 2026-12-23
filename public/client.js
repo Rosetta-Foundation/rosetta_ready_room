@@ -1,6 +1,8 @@
 import { signIn, finish, signOut } from "./auth.js";
-import { names, packet, speaker, elapsed } from "./prompt.js";
+import { names, packet, speaker, elapsed, dialogue } from "./prompt.js";
 import { render } from "./format.js";
+import { pairDesktop, reviewOnDesktop } from "./desktop.js";
+let desktop, disconnect;
 const $ = (id) => document.getElementById(id);
 const visible = (id, show) => ($(id).hidden = !show);
 const node = (tag, text) => {
@@ -18,6 +20,8 @@ let config,
   retry;
 const dialog = $("handoff");
 function clearSelection() {
+  disconnect?.();
+  disconnect = null;
   selection = null;
   $("preview").replaceChildren();
   $("recent").replaceChildren();
@@ -28,6 +32,9 @@ function clearSelection() {
     $("until").textContent =
       "";
   $("seen").checked = $("edited").checked = false;
+  $("answer").oninput = () => {
+    if (!locked) updateReview();
+  };
   if (retry?.op === "share") retry = null;
   for (const id of ["packet", "answer", "question"]) $(id).value = "";
   $("copied").textContent = $("change").textContent = "";
@@ -38,6 +45,7 @@ function stop(message) {
   if (dialog.open) dialog.close();
   clearSelection();
   $("thread").replaceChildren();
+  visible("invited", false);
   visible("context", false);
   $("profiles").replaceChildren();
   $("choose").replaceChildren();
@@ -122,11 +130,30 @@ function display(room) {
     host = room.role === "host";
   visible("chat", active);
   visible("entry", !active);
-  visible("close", host);
+  visible("close", host && !!room.id);
   visible("leave", active && !host);
   visible("setup", room.status === "setup");
-  visible("subject", room.status === "waiting");
-  visible("copyId", room.status === "waiting");
+  visible("subject", room.status === "waiting" && !room.emailInvites);
+  visible("invited", room.status === "invited" && !!room.invitation);
+  if (room.status === "invited") {
+    $("guest").value = "";
+    $("delivery").textContent =
+      room.invitation === "email"
+        ? "Invitation requested. Ask your guest to check their email."
+        : "Send the invitation directly. No new email was sent.";
+    $("deadline").textContent =
+      "This room closes at " +
+      new Date(room.expires * 1000).toLocaleTimeString();
+  }
+  if (room.status === "setup" && room.emailInvites) {
+    $("guestLabel").textContent = "Guest’s email address";
+    $("guest").type = "email";
+    $("guest").maxLength = 254;
+    $("guest").placeholder = "guest@example.com";
+    $("open").textContent = "Invite guest";
+    visible("notifyLabel", true);
+  }
+  visible("copyId", room.status === "waiting" && !room.emailInvites);
   visible("join", room.status === "consent");
   visible("consent", room.status === "consent" && room.assistants);
   $("identity").textContent = room.role
@@ -134,14 +161,28 @@ function display(room) {
     : "Invitation only";
   if (!active) {
     const messages = {
-      setup: [
-        "Open a private conversation",
-        "Confirm the guest’s account ID with them directly. Both participants can close the room and clear the conversation at any time.",
+      preparing: [
+        "Preparing your invitation",
+        "Please wait while we confirm the guest account.",
       ],
-      waiting: [
-        "Waiting for an invitation",
-        "Give this account ID to the host through a trusted channel. Keep this tab open.",
-      ],
+      setup: room.emailInvites
+        ? [
+            "Invite a guest",
+            "Check their email address carefully. This creates a guest login if needed and opens a two-hour room. Only the invited account can join. Closing the room ends access. The login remains for future invitations.",
+          ]
+        : [
+            "Open a private conversation",
+            "Confirm the guest’s account ID with them directly. Both participants can close the room and clear the conversation at any time.",
+          ],
+      waiting: room.emailInvites
+        ? [
+            "Waiting for your host",
+            "Your account is signed in. Keep this tab open while the host invites your email address.",
+          ]
+        : [
+            "Waiting for an invitation",
+            "Give this account ID to the host through a trusted channel. Keep this tab open.",
+          ],
       invited: [
         "Waiting for your guest",
         "The room opens when your guest agrees to join.",
@@ -152,7 +193,8 @@ function display(room) {
       ],
     };
     [$("title").textContent, $("intro").textContent] = messages[room.status];
-    $("subject").textContent = room.status === "waiting" ? room.subject : "";
+    $("subject").textContent =
+      room.status === "waiting" ? (room.subject ?? "") : "";
     return;
   }
   $("people").textContent =
@@ -190,7 +232,15 @@ async function send(op, extra = {}) {
   if (reading) polling = true;
   else {
     locked = true;
-    for (const id of ["publish", "send", "join", "close", "leave"])
+    for (const id of [
+      "publish",
+      "send",
+      "join",
+      "close",
+      "leave",
+      "open",
+      "propose",
+    ])
       $(id).disabled = true;
   }
   try {
@@ -235,7 +285,15 @@ async function send(op, extra = {}) {
     if (reading) polling = false;
     else {
       locked = false;
-      for (const id of ["publish", "send", "join", "close", "leave"])
+      for (const id of [
+        "publish",
+        "send",
+        "join",
+        "close",
+        "leave",
+        "open",
+        "propose",
+      ])
         $(id).disabled = false;
       if (selection) updateReview();
     }
@@ -283,6 +341,23 @@ $("text").onkeydown = (e) => {
 };
 $("setup").onsubmit = (e) => {
   e.preventDefault();
+  if (current.emailInvites) {
+    const email = $("guest").value.trim(),
+      notify = $("notify").checked;
+    if (
+      !confirm(
+        "Open this room for " +
+          email +
+          "?" +
+          (notify
+            ? " A new guest will receive an email."
+            : " You will share the link yourself."),
+      )
+    )
+      return;
+    send("invite", { email, notify, assistants: $("offer").checked });
+    return;
+  }
   send("open", {
     guest: $("guest").value.trim(),
     assistants: $("offer").checked,
@@ -294,6 +369,23 @@ for (const op of ["close", "leave"])
     if (confirm("End the session for both people and clear the room?"))
       send(op);
   };
+$("copyInvite").onclick = async () => {
+  const text =
+    "Join my private Rosetta Ready Room at " +
+    location.origin +
+    "/ with the email address I invited. Request a one-time email code to sign in. Never share that code. This room closes at " +
+    new Date(current.expires * 1000).toLocaleString(undefined, {
+      timeZoneName: "short",
+    }) +
+    ".";
+  try {
+    await navigator.clipboard.writeText(text);
+    $("notice").textContent =
+      "Invitation copied. Share it directly with your guest.";
+  } catch {
+    $("notice").textContent = text;
+  }
+};
 $("copyId").onclick = async () => {
   try {
     await navigator.clipboard.writeText($("subject").textContent);
@@ -310,13 +402,25 @@ function describe(p) {
   return [
     p.destination,
     p.existing ? "Existing conversation" : "New conversation",
-    p.mcp ? "Manual or local MCP" : "Manual",
+    p.desktop
+      ? "Owner’s Mac · private draft, optional personal context or manual copy"
+      : p.mcp
+        ? "Manual or local MCP"
+        : "Manual",
   ].join(" · ");
 }
 function controls(room) {
   visible("context", room.assistants);
   visible("local-mcp", !!config.local);
   const profiles = room.profiles ?? [];
+  visible(
+    "propose",
+    !!desktop &&
+      room.role === "host" &&
+      !profiles.some(
+        (p) => p.owner === "host" && p.name.toLowerCase() === "addi",
+      ),
+  );
   const pending = profiles.some((p) => !p.approved && p.owner !== room.role);
   visible("jump", room.assistants && (pending || profiles.length === 0));
   $("jump").textContent = pending
@@ -372,6 +476,14 @@ function controls(room) {
     }),
   );
 }
+$("propose").onclick = () =>
+  send("add", {
+    name: "Addi",
+    destination: "Codex",
+    existing: true,
+    desktop: true,
+    mcp: false,
+  });
 $("add").onsubmit = async (e) => {
   e.preventDefault();
   const name = $("name").value.trim(),
@@ -470,6 +582,7 @@ function updateReview() {
     locked ||
     !selection.grant ||
     (changed && !$("seen").checked) ||
+    $("answer").value.length > 2500 ||
     !$("answer").value.trim();
 }
 function approved(p) {
@@ -485,6 +598,7 @@ function approved(p) {
     s.through +
     " · Ends " +
     new Date(s.expiresAt).toLocaleTimeString();
+  visible("desktop", !!desktop && p.desktop && current.role === "host");
   visible("connection", !!p.connection);
   if (p.connection) {
     $("key").textContent = s.id;
@@ -557,6 +671,56 @@ async function authorized() {
     !!$("packet").value
   );
 }
+$("desktop").onclick = () => {
+  if (
+    !selection?.grant ||
+    current.role !== "host" ||
+    !desktop ||
+    !current.profiles.some(
+      (p) => p.desktop && p.selection?.id === selection.grant,
+    )
+  )
+    return;
+  if (
+    $("answer").value.trim() &&
+    !confirm("Replace your current draft when the new one is ready?")
+  )
+    return;
+  const frozen = selection,
+    original = $("answer").value;
+  const s = current.profiles.find((p) => p.id === frozen.profile).selection;
+  disconnect?.();
+  disconnect = reviewOnDesktop(desktop, {
+    payload: {
+      question: $("question").value.slice(0, 2500),
+      expires: s.expiresAt,
+      lines: dialogue(frozen.lines, frozen.from, frozen.through),
+    },
+    valid: async () =>
+      selection === frozen &&
+      (await authorized()) &&
+      selection === frozen &&
+      Date.now() < s.expiresAt,
+    note: (message) => {
+      $("copied").textContent = message;
+    },
+    draft: (text) => {
+      if ($("answer").value !== original) {
+        $("copied").textContent =
+          "Draft changed here. Review the response in your private client.";
+        return;
+      }
+      $("answer").value = text;
+      $("edited").checked = false;
+      $("answer").oninput = () => {
+        $("edited").checked = true;
+        updateReview();
+      };
+      updateReview();
+      $("answer").focus();
+    },
+  });
+};
 $("copy").onclick = async () => {
   try {
     if (!(await authorized())) return;
@@ -615,6 +779,8 @@ async function boot() {
     token = location.hash.slice(1) || sessionStorage.access;
     history.replaceState(null, "", "/");
   } else {
+    desktop = pairDesktop();
+    if (desktop) $("mode").textContent = "Private · Mac review";
     token = (await finish(config)) || sessionStorage.access;
     if (!token) {
       $("title").textContent = "Sign in to join";

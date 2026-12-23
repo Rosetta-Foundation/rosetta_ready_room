@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { build } from "./app.js";
 const app = build(
-  { host: process.env.HOST_SUB ?? "", now: Date.now, uuid: randomUUID },
+  {
+    pool: process.env.POOL,
+    host: process.env.HOST_SUB ?? "",
+    now: Date.now,
+    uuid: randomUUID,
+  },
   process.env.TABLE ?? "",
 );
 const headers = {

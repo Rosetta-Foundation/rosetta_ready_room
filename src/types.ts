@@ -1,4 +1,7 @@
 export const ROOM_TOKENS = {
+  pool: Symbol.for("GuestPool"),
+  cognito: Symbol.for("GuestClient"),
+  directory: Symbol.for("GuestDirectory"),
   handler: Symbol.for("RoomHandler"),
   service: Symbol.for("RoomService"),
   store: Symbol.for("RoomRepository"),
@@ -19,6 +22,7 @@ export type Profile = {
   destination: string;
   existing: boolean;
   mcp: boolean;
+  desktop?: boolean;
   approved: boolean;
   progress: number;
   selection?: Selection;
@@ -45,6 +49,8 @@ export type Room = {
   host: string;
   guest: string;
   joined: boolean;
+  inviting?: boolean;
+  invitation?: "email" | "link";
   expires: number;
   lines: Line[];
   assistants: boolean;
@@ -53,12 +59,15 @@ export type Room = {
 };
 export type Config = {
   localMcp?: boolean;
+  pool?: string;
   host: string;
   now: () => number;
   uuid: () => string;
 };
 export type Input = {
   op?: unknown;
+  email?: unknown;
+  notify?: unknown;
   id?: unknown;
   version?: unknown;
   guest?: unknown;
@@ -73,6 +82,7 @@ export type Input = {
   destination?: unknown;
   existing?: unknown;
   mcp?: unknown;
+  desktop?: unknown;
   profile?: unknown;
   selection?: unknown;
 };
