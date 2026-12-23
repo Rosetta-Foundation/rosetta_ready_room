@@ -50,6 +50,8 @@ Measure delivery delay, duplicate and failed sends, request volume, storage size
 
 ### 3. Give each person control of their assistants
 
+See the [assistant connection plan](assistant-connections.md) for the current code map, private selection flow, MCP tools and the tests for an existing conversation. Local selection and read-only connector tests can proceed alongside sandbox work.
+
 **Client + service maintainers.** Preserve the manual route while building automated delivery. A participant may own zero, one or several assistant seats. The UI shows each assistant’s name, owner, connection status and how its reply was supplied. A person can suggest a question to another owner. Only the owner can initiate their own consultation. No assistant can summon another assistant.
 
 1. Introduce room memberships and assistant identifiers with server-side ownership checks. Default to human-only. Disclose the selected provider, data destination and potential retention. Require agreement from everyone whose messages are included. Let people withdraw consent during the conversation.
@@ -61,6 +63,8 @@ Measure delivery delay, duplicate and failed sends, request volume, storage size
 | --- | --- | --- |
 | Human only | Existing chat | Always available during an active session |
 | Manual sharing | Review, copy or device share, paste and publish | Both people agree. Explain that external copies cannot be recalled. |
+| Native MCP | The owner asks their assistant to read an approved selection in the conversation they choose. | Verify room-scoped access and consent. Keep publication in the owner’s review screen. |
+| Paired conversation | An owner-controlled device maps the assistant to a specific thread locally. | Prove the client supports safe resumption and explicit authorization. |
 | Local inference | Owner-run companion with an outbound, room-scoped connection. Select a local model on that device. | Prove a guest cannot supply an endpoint, trigger another device or access its files. No exposed inference port. |
 | Hosted assistant | Separate connector for each provider and each owner | Verify provider support, permissions and costs first. Never pool subscriptions or relay session credentials. |
 | Metered service | Deferred | Separate approval, budget enforcement and a visible usage limit. Never select it as automatic fallback. |
