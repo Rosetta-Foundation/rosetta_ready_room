@@ -1,3 +1,4 @@
+import type { Live } from "./live.js";
 export const ROOM_TOKENS = {
   pool: Symbol.for("GuestPool"),
   cognito: Symbol.for("GuestClient"),
@@ -24,6 +25,7 @@ export type Profile = {
   mcp: boolean;
   desktop?: boolean;
   approved: boolean;
+  live?: Live;
   progress: number;
   selection?: Selection;
 };
@@ -32,6 +34,7 @@ export type Line = {
     name: string;
     profile: string;
     selection: string;
+    live?: boolean;
     edited: boolean;
     from: number;
   };
@@ -66,6 +69,12 @@ export type Config = {
 };
 export type Input = {
   op?: unknown;
+  automatic?: unknown;
+  chronicle?: unknown;
+  rehearsal?: unknown;
+  session?: unknown;
+  reviewed?: unknown;
+  requested?: unknown;
   email?: unknown;
   notify?: unknown;
   id?: unknown;

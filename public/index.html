@@ -55,6 +55,25 @@
             <span>Temporal Loom · local time</span><span id="expiry"></span>
           </div>
           <button class="quiet" hidden id="jump"></button>
+          <div id="live" hidden>
+            <div>
+              <strong id="liveLabel"></strong><span id="liveDetails"></span>
+            </div>
+            <p id="livePrivacy" hidden>
+              When the host sends a message or brings Addi in, new human
+              messages enter the host’s existing Codex conversation. In solo
+              rehearsal, either role triggers replies. Either person can
+              disconnect. Prior private context can influence replies. The
+              provider may retain messages. Stopping cannot recall a turn
+              already sent.
+            </p>
+            <div class="actions">
+              <button id="callLive" hidden>Bring Addi in</button>
+              <button id="goLive" hidden>Go live ↗</button>
+              <button id="acceptLive" hidden>Agree and start</button>
+              <button id="stopLive" class="danger" hidden>Disconnect</button>
+            </div>
+          </div>
           <div id="thread" role="log" aria-live="polite"></div>
           <div class="bar">
             <span id="count"></span>
@@ -97,8 +116,9 @@
           <small>ASSISTANTS</small>
           <h2>Who can help</h2>
           <p>
-            Both people approve each destination. Only the owner can ask.
-            Providers may keep copies and charge for use.
+            Both people approve each destination. The owner can ask privately.
+            Live chat needs separate consent. Providers may keep copies and
+            charge for use.
           </p>
           <div id="profiles" aria-live="polite"></div>
           <button id="propose" hidden>Propose Addi on this Mac</button>

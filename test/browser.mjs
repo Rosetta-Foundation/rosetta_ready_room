@@ -1,3 +1,4 @@
+import { liveFixture } from "./live-browser.mjs";
 import { hosted } from "./hosted-browser.mjs";
 import { chromium } from "playwright";
 import { start } from "../scripts/local.mjs";
@@ -119,7 +120,7 @@ try {
   );
   await h.close();
   await g.close();
-  await hosted(browser);
+  await hosted(browser, liveFixture());
 } finally {
   await browser.close();
   server.close();

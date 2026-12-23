@@ -1,3 +1,4 @@
+import { liveController } from "./live.js";
 import { signIn, finish, signOut } from "./auth.js";
 import {
   names,
@@ -26,6 +27,12 @@ let config,
   selection,
   retry;
 const dialog = $("handoff");
+const liveDriver = liveController({
+  room: () => current,
+  desktop: () => desktop,
+  send,
+  locked: () => locked,
+});
 function clearSelection() {
   disconnect?.();
   disconnect = null;
@@ -47,6 +54,7 @@ function clearSelection() {
   $("copied").textContent = $("change").textContent = "";
 }
 function stop(message) {
+  liveDriver.detach();
   stopped = true;
   current = retry = null;
   if (dialog.open) dialog.close();
@@ -111,7 +119,7 @@ function lineView(line, number) {
     body.append(
       node(
         "p",
-        "Reviewed #" +
+        (line.automatic ? "Live reply to #" : "Reviewed #") +
           (line.from ?? 1) +
           "–" +
           line.through +
@@ -216,13 +224,16 @@ function display(room) {
       minute: "2-digit",
     });
   controls(room);
+  liveDriver.render();
   $("count").textContent = !room.assistants
     ? "Human chat only"
     : room.lines.length
       ? room.lines.length +
         " message" +
         (room.lines.length === 1 ? "" : "s") +
-        " · Review first"
+        (room.profiles?.some((p) => p.live?.cursor !== undefined)
+          ? " · Live"
+          : " · Review first")
       : "Send a message to start.";
   const thread = $("thread");
   const follow =
@@ -410,7 +421,7 @@ function describe(p) {
     p.destination,
     p.existing ? "Existing conversation" : "New conversation",
     p.desktop
-      ? "Owner’s Mac · private draft, optional personal context or manual copy"
+      ? "Owner’s Mac · private review or separately approved live chat"
       : p.mcp
         ? "Manual or local MCP"
         : "Manual",
@@ -433,7 +444,9 @@ function controls(room) {
   $("jump").textContent = pending
     ? "Review an assistant request ↓"
     : "Add an assistant ↓";
-  const mine = profiles.filter((p) => p.approved && p.owner === room.role);
+  const mine = profiles.filter(
+    (p) => p.approved && !p.live && p.owner === room.role,
+  );
   visible("consult", mine.length > 0);
   const choice = $("choose").value;
   const selected = mine.find((p) => p.id === choice) ?? mine[0];
@@ -773,7 +786,8 @@ $("publish").onclick = () => {
   if (selection?.grant && !$("publish").disabled) post("share", "answer");
 };
 $("login").onclick = () => signIn(config);
-$("logout").onclick = () => {
+$("logout").onclick = async () => {
+  if (current?.profiles?.some((p) => p.live)) await liveDriver.disconnect();
   sessionStorage.removeItem("access");
   stop("Signed out");
   signOut(config);
@@ -800,7 +814,10 @@ async function boot() {
   const poll = async () => {
     if (stopped) return;
     await send("view");
-    setTimeout(poll, document.hidden ? 10000 : 2000);
+    setTimeout(
+      poll,
+      document.hidden && !current?.profiles?.some((p) => p.live) ? 10000 : 2000,
+    );
   };
   setTimeout(poll, 1800);
   document.addEventListener("visibilitychange", () => {
