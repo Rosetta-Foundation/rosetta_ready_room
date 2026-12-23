@@ -4,7 +4,7 @@ A private text pilot for a host and one guest. Each person can bring an assistan
 
 **[Delivery plan](docs/delivery-plan.md)** · See what works locally, how to test the first remote room, and how participant-owned assistants and Chronicle fit together.
 
-**[Assistant connection plan](docs/assistant-connections.md)** · Compare manual sharing, native MCP clients and a paired device that can continue a specific conversation. Only manual sharing is implemented today.
+**[Assistant connection plan](docs/assistant-connections.md)** · Compare manual sharing, native MCP clients and a paired device that can continue a specific conversation. See the [local rehearsal PR](https://github.com/Rosetta-Foundation/rosetta_ready_room/pull/6) for implementation and test coverage.
 
 ## Try it locally
 

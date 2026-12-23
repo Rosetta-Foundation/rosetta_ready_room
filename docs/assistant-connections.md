@@ -26,18 +26,18 @@ The first release still has two people. Either person may bring zero, one or sev
 
 An existing conversation can work through MCP simply because the owner chooses it in their native client. **Selecting that same conversation from a web app requires an additional integration.** Offer a thread picker only on a capable local device. A subscription login, model name or copied prompt cannot reproduce a conversation’s history.
 
-## Fit with the running pilot
+## Fit with the baseline pilot
 
 | Baseline behavior | Keep | Change |
 | --- | --- | --- |
 | [Browser](../public/client.js) freezes the current room object when Ask opens. [Prompt formatter](../public/prompt.js) includes all visible messages. | The preview, timing, manual copy, original text and warning about newer messages. | Add an assistant selector, explicit range and a preview backed by a server-approved selection. Show where the answer will appear. |
 | [Types](../src/types.ts) define four fixed roles. [Room service](../src/room-service.ts) combines two opt-ins into one boolean. | Derive ownership from the authenticated person on every operation. | Store participant-owned assistant records and separate, revocable permissions for each destination. Keep attribution on old messages after an assistant is removed. |
-| The current share action accepts pasted text and a client-supplied message number within bounds. | Keep a clearly labeled manual route. | A number alone cannot prove what was read. Bind connected replies to the server’s selection ID. Preserve the distinction between a transport receipt and verified authorship. |
+| The baseline share action accepts pasted text and a client-supplied message number within bounds. | Keep a clearly labeled manual route. | A number alone cannot prove what was read. Bind connected replies to the server’s selection ID. Preserve the distinction between a transport receipt and verified authorship. |
 | [Handler](../src/room-handler.ts), [application bindings](../src/app.ts) and [Lambda](../src/lambda.ts) accept a browser request with an authenticated subject. | Share the service’s membership, expiry and publication rules. | Add separate connector authentication and a narrow handler. A connector must never obtain the browser’s host or posting powers. |
 | [Repository](../src/room-repository.ts) uses one session item, consistent reads and conditional writes. | Use the room version to order competing changes, including close versus publish. | Store small immutable references to append-only messages. Do not duplicate transcripts or store provider tokens and thread IDs. Bound outstanding selections and include metadata in capacity checks. |
 | [Infrastructure](../scripts/infra.mjs) provisions a browser sign-in and one room API. | Leave ordinary human chat independent of AI availability. | Test a local MCP client first. Add hosted OAuth, route, throttling and redacted monitoring only after interoperability tests. |
 
-The existing [room tests](../test/room.test.mjs) and [two-browser rehearsal](../test/browser.mjs) remain the regression baseline. No new connector is enabled by this proposal.
+The existing [room tests](../test/room.test.mjs) and [two-browser rehearsal](../test/browser.mjs) remain the regression baseline. [The local rehearsal](https://github.com/Rosetta-Foundation/rosetta_ready_room/pull/6) implements A and B and tests the routing in C with a simulated model. Live model behavior and remote access remain unverified.
 
 ## One consultation, end to end
 
