@@ -217,3 +217,25 @@ test("close and post racing leave no transcript accessible", async () => {
   assert(room.closed);
   assert.deepEqual(room.lines, []);
 });
+
+test("blank and whitespace reviews use the last selected speaker without extending the range", () => {
+  const sample = {
+    role: "host",
+    lines: [
+      { at: 100, role: "guest", text: "Selected" },
+      { at: 200, role: "host", text: "Unselected" },
+    ],
+    from: 1,
+    through: 1,
+  };
+  for (const q of ["", " \t\n"]) {
+    const result = packet(sample, q);
+    assert(result.includes("last speaker") && result.includes("Selected"));
+    assert(!result.includes("Unselected"));
+  }
+  const explicit = packet(sample, "  Specific question  ");
+  assert(
+    explicit.includes("Specific question") &&
+      !explicit.includes("last speaker"),
+  );
+});

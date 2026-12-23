@@ -50,6 +50,8 @@ try {
       value: { writeText: async (value) => (window.copiedFixture = value) },
     }),
   );
+  assert.equal(await g.inputValue("#question"), "");
+  assert((await g.inputValue("#packet")).includes("last speaker"));
   await g.fill("#question", "private-draft");
   const prompt = await g.inputValue("#packet");
   await g.click("#copy");

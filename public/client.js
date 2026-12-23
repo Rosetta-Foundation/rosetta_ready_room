@@ -1,5 +1,12 @@
 import { signIn, finish, signOut } from "./auth.js";
-import { names, packet, speaker, elapsed, dialogue } from "./prompt.js";
+import {
+  names,
+  packet,
+  speaker,
+  elapsed,
+  dialogue,
+  reviewQuestion,
+} from "./prompt.js";
 import { render } from "./format.js";
 import { pairDesktop, reviewOnDesktop } from "./desktop.js";
 let desktop, disconnect;
@@ -627,8 +634,7 @@ $("ask").onclick = () => {
     (p.progress < current.lines.length ? p.progress + 1 : 1);
   $("through").value = p.selection?.through ?? current.lines.length;
   $("from").disabled = $("through").disabled = false;
-  $("question").value =
-    "What is the most important question I should consider here?";
+  $("question").value = "";
   visible("share", !!navigator.share);
   visible("approved", false);
   visible("publish", false);
@@ -692,7 +698,7 @@ $("desktop").onclick = () => {
   disconnect?.();
   disconnect = reviewOnDesktop(desktop, {
     payload: {
-      question: $("question").value.slice(0, 2500),
+      question: reviewQuestion($("question").value.slice(0, 2500)),
       expires: s.expiresAt,
       lines: dialogue(frozen.lines, frozen.from, frozen.through),
     },
