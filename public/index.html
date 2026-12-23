@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ready Room · Rosetta</title>
+    <link rel="stylesheet" href="/room.css" />
+    <script src="/client.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div><b>✳ Rosetta</b> <span>/</span> Ready Room</div>
+      <small id="mode">Private session</small>
+    </header>
+    <main>
+      <section>
+        <div class="hero">
+          <div class="sky" aria-hidden="true">✦</div>
+          <small>ROSETTA &nbsp; / &nbsp; PRIVATE CONVERSATION</small>
+          <h1>Ready Room</h1>
+          <p id="identity">Invitation only</p>
+        </div>
+        <div id="entry">
+          <h2 id="title">Connecting…</h2>
+          <p id="intro"></p>
+          <code id="subject" hidden></code>
+          <form id="setup" hidden>
+            <label
+              >Guest’s verified account ID<input
+                id="guest"
+                required
+                autocomplete="off" /></label
+            ><label class="check"
+              ><input type="checkbox" id="offer" /> Allow both of us to share
+              conversation text with our own assistants if the guest
+              agrees.</label
+            ><button>Open room</button>
+          </form>
+          <label class="check" id="consent" hidden
+            ><input type="checkbox" id="accept" /> Allow both of us to share
+            conversation text with our own assistants. Their providers may
+            retain copies. Leave unchecked for human chat only.</label
+          >
+          <button id="login" hidden>Sign in</button
+          ><button id="join" hidden>I agree · Join room</button>
+        </div>
+        <div id="chat" hidden>
+          <div class="bar">
+            <span>Temporal Loom · local time</span><span id="expiry"></span>
+          </div>
+          <div id="thread" role="log" aria-live="polite"></div>
+          <div class="bar">
+            <span id="count"></span
+            ><button id="ask" disabled>Ask Addi ↗</button>
+          </div>
+          <form id="composer">
+            <textarea
+              aria-label="Message"
+              id="text"
+              required
+              maxlength="2500"
+              rows="2"
+              placeholder="Write a message…"
+            ></textarea>
+            <div class="bar">
+              <span>Shift + Enter for a new line</span
+              ><button id="send">Send ↑</button>
+            </div>
+          </form>
+        </div>
+        <p id="notice" role="status"></p>
+      </section>
+      <aside>
+        <section>
+          <small>THIS SESSION</small>
+          <h2>Two people</h2>
+          <p id="people">
+            The host verifies one guest before the conversation begins.
+          </p>
+          <button class="danger" id="close" hidden>
+            Revoke guest &amp; close
+          </button>
+          <button class="danger" id="leave" hidden>Leave &amp; close</button>
+          <button class="quiet" id="logout" hidden>Sign out</button>
+        </section>
+        <section class="context">
+          <small>SHARED CONTEXT</small>
+          <h2>Your assistant</h2>
+          <p>
+            Each person controls their own AI. With mutual permission, review
+            the conversation, share it with your assistant and bring back a
+            response. No automatic sends.
+          </p>
+        </section>
+        <section>
+          <small>PRIVACY</small>
+          <p>
+            Closing clears the room record. Access expires after two hours.
+            Expired data awaits automatic removal. Participants can keep their
+            own copies.
+          </p>
+        </section>
+      </aside>
+    </main>
+    <dialog id="handoff">
+      <small>PRIVATE REVIEW</small>
+      <h2 id="assistant"></h2>
+      <p>
+        Check the text first. Use your own assistant for your own participation.
+        Messages after this selection stay in the room until your next review.
+      </p>
+      <label
+        >Your question<textarea
+          id="question"
+          rows="2"
+          placeholder="What would you like to ask?"
+        ></textarea>
+      </label>
+      <label
+        >Conversation to share<textarea
+          id="packet"
+          rows="6"
+          readonly
+        ></textarea>
+      </label>
+      <div class="actions">
+        <button id="copy">Copy prompt</button
+        ><button class="quiet" id="share" hidden>Share via device</button>
+      </div>
+      <p id="copied" role="status"></p>
+      <label
+        >Reply to share, attributed to you<textarea
+          id="answer"
+          rows="4"
+          maxlength="2500"
+          placeholder="Paste the reply and review it for private details…"
+        ></textarea>
+      </label>
+      <p id="change"></p>
+      <div class="actions">
+        <button class="quiet" id="cancel">Cancel</button
+        ><button id="publish">Post reviewed reply</button>
+      </div>
+    </dialog>
+  </body>
+</html>

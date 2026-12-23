@@ -1,0 +1,36 @@
+{
+  "name": "rosetta-ready-room",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prepare": "husky",
+    "build": "tsc && node scripts/build.mjs",
+    "test": "bun run build && node --test test/*.test.mjs",
+    "smoke": "bun run build && node test/browser.mjs",
+    "start": "bun run build && node scripts/local.mjs",
+    "synth": "bun run build && cdk synth --quiet",
+    "format": "prettier --write src test public scripts package.json tsconfig.json"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1075.0",
+    "@aws-sdk/lib-dynamodb": "3.1075.0",
+    "inversify": "7.11.0",
+    "reflect-metadata": "0.2.2",
+    "dompurify": "3.4.13",
+    "marked": "16.4.2"
+  },
+  "devDependencies": {
+    "aws-cdk": "2.1128.1",
+    "aws-cdk-lib": "2.260.0",
+    "constructs": "10.8.1",
+    "typescript": "7.1.2",
+    "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
+    "husky": "9.1.7",
+    "playwright": "1.61.1",
+    "prettier": "3.10.1"
+  }
+}

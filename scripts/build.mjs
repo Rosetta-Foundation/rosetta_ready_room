@@ -1,0 +1,22 @@
+import { build } from "esbuild";
+import { mkdir, rm, copyFile, writeFile } from "node:fs/promises";
+for (const dir of ["dist/site", "dist/api"]) {
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(dir, { recursive: true });
+}
+await build({
+  entryPoints: ["dist/lambda.js"],
+  platform: "node",
+  target: "node22",
+  bundle: true,
+  outfile: "dist/api/index.js",
+});
+await build({
+  entryPoints: ["public/client.js"],
+  platform: "browser",
+  bundle: true,
+  outfile: "dist/site/client.js",
+});
+for (const file of ["index.html", "room.css"])
+  await copyFile("public/" + file, "dist/site/" + file);
+await writeFile("dist/api/package.json", JSON.stringify({ type: "commonjs" }));

@@ -1,0 +1,37 @@
+# Rosetta Ready Room
+
+A private text pilot for a host and one guest. Each person can bring an assistant into the conversation by reviewing and sharing text. This repository is independent of any personal workspace, chat history or credentials.
+
+## Try it locally
+
+Use Node 24 and Bun 1.3 or newer. Run `bun install --frozen-lockfile`. On macOS, double-click **Open local pilot.command**. Alternatively run `bun run start` and open the two private links in separate browser contexts. Both links are bearer credentials for a loopback simulation. Keep them on this machine. Closing the terminal stops the local process.
+
+1. Copy the guest account ID from the waiting screen. Enter it in the host tab. In a remote session verify it directly with the intended guest.
+2. The host may offer assistant sharing. The guest can decline and still join. Both participants must opt in to enable the assistant controls.
+3. Send a few messages with Enter. Shift+Enter inserts a new line. The server records arrival time and intervals. The time label uses the viewer’s local clock zone. Gaps convey no motive.
+4. On the host side choose **Ask Addi**. On the guest side choose **Ask my assistant**. Review the frozen transcript and write your own question. Copy the prompt or use the device’s share sheet with a compatible app. The prompt contains the entire shared conversation up to that point, including previous assistant contributions. It omits drafts, account identifiers and room credentials. Anyone can still type private material into a message, so review it before sharing.
+5. Review the response for private information. Paste only the material you want the other participant to see and choose **Post reviewed reply**. The server labels the sharing participant. It cannot authenticate a manually submitted response as a particular model’s output.
+6. Either person can end the session. The host’s revoke action ends this two-person room and clears the active record. Copies already received, clipboard contents, separate AI histories and offline screens are outside the room’s control.
+
+## Boundaries
+
+- Each person operates their own assistant for their own work. The app makes no model calls, accepts no provider credentials and never uses a personal agent daemon. The AI buttons open a review dialog. No automatic assistant-to-assistant exchanges. [OpenAI plan terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) constrain who can originate and benefit from a request. [Hosted application interest form](https://openai.com/form/sign-in-with-chatgpt-interest/).
+- This app does not access Chronicle. A future host-side release tool should preview exact excerpts and provenance before publication. Keep private lookup and approval outside the guest process. Never allow a guest to issue shell commands or vault searches.
+- One active room per deployment. The account subject comes from API Gateway’s verified Cognito access token. The target host is pinned at deployment. The guest must match the admitted subject. The API ignores typed identity labels. Signed-in users outside the room have no transcript access. The session ends two hours after opening. Expired items become inaccessible in the service immediately and DynamoDB TTL removal is asynchronous.
+- Messages have a 2,500-character limit. A room holds at most 500 messages and a 240,000-byte serialized state. One consistent read and conditional write protect the record version. Posting the same request ID with identical text is safe to retry in the same session. Stale room IDs cannot mutate another room. This design favors small tests over long-lived archives. No audio, attachments, automatic invitations or permanent transcripts.
+- Room access is account-based. A compromised account or a fresh invitation to the same account can grant access on other signed-in devices. Close a room before changing participants. Test sign-out, token expiry, account revocation and re-admission with disposable identities before any real invitation. Do not promise that closing can erase copies outside the service.
+
+## Verification
+
+Run `bun run test` for session behavior and the browser authorization callback with test data. Run `bun run smoke` with local Chrome available for a desktop host and phone-sized guest in isolated browser contexts. Screenshots go into ignored `dist/`. Run `bun run synth && node test/template.mjs` to generate the sandbox template and inspect its guardrails. These checks use no live Cognito account, external AI or production transcript.
+
+## Sandbox deployment plan
+
+This CDK project synthesizes a private S3 origin, CloudFront, an admin-created-only Cognito pool with managed login, authorization code and PKCE, an HTTP API with JWT authorization, Lambda and a single DynamoDB table. The site shell is public. Only the authenticated API serves conversation content. Only the allowlisted build assets in `dist/site` and `dist/api` are packaged.
+
+1. Use a dedicated sandbox account, a named short-lived deployment profile and the intended region. Verify the account and role with STS, review organization restrictions, set an AWS budget alert and check the CDK bootstrap environment. Do not rely on a default profile.
+2. Review the CDK diff. The initial deployment takes an available Cognito **LoginPrefix** and leaves **HostSubject** disabled. No accounts are created by this stack. The deployment will incur AWS usage.
+3. Provision disposable Cognito users. Verify email code delivery, obtain the host’s subject directly from the pool, then update **HostSubject**. Use the stack’s **WebUrl** for the sign-in callback. No custom domain is required.
+4. Verify real login, logout, forwarded links, access revocation during a send, expiry, retention, storage clearing and cross-account isolation on separate devices. Test billing and log redaction before inviting anyone. Close rooms and verify cleanup. Review retained resources such as the static bucket and user pool when tearing down the sandbox.
+
+No live deployment or email delivery has been verified.
