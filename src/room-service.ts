@@ -1,3 +1,4 @@
+import { parseDiscussion } from "./discussion.js";
 import { liveControl } from "./live.js";
 import { normalizeEmail, type IGuestDirectory } from "./guest-directory.js";
 import { inject, injectable, optional } from "inversify";
@@ -58,6 +59,11 @@ export class RoomService implements IRoomService {
             status: host ? "setup" : "waiting",
             ...(this._directory ? { emailInvites: true } : { subject }),
           });
+        const discussion =
+          input.discussion === undefined
+            ? undefined
+            : parseDiscussion(input.discussion);
+        if (discussion === null) return invalid;
         if (op === "invite" && host && this._directory) {
           const email = normalizeEmail(input.email);
           if (!email || typeof input.notify !== "boolean") return invalid;
@@ -107,6 +113,7 @@ export class RoomService implements IRoomService {
             return release(conflict);
           const next = {
             ...pending,
+            ...(discussion && { discussion }),
             inviting: false,
             guest: identity.subject,
             invitation: identity.invitation,
@@ -125,6 +132,7 @@ export class RoomService implements IRoomService {
           version: 1,
           host: subject,
           guest: input.guest,
+          ...(discussion && { discussion }),
           joined: false,
           expires: Math.floor(now / 1000) + 7200,
           closed: false,
@@ -149,6 +157,7 @@ export class RoomService implements IRoomService {
       if (op === "close" || op === "leave") {
         if ((op === "close") !== host) return denied;
         next.closed = true;
+        delete next.discussion;
         next.lines = [];
         next.profiles = [];
         next.assistants = false;
@@ -396,6 +405,12 @@ export class RoomService implements IRoomService {
           }
         : line,
     );
-    return ok({ ...base, status: "active", profiles, lines });
+    return ok({
+      ...base,
+      status: "active",
+      ...(room.discussion && { discussion: room.discussion }),
+      profiles,
+      lines,
+    });
   }
 }
