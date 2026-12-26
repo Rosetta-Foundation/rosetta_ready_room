@@ -127,3 +127,74 @@ test("Cognito provisions passwordless logins only on missing accounts and sends 
     });
   }
 });
+
+test("desktop identity follows the verified pair across rooms and only reaches the approved host", async () => {
+  const { desktopRoute, matchesRoute } = await import("../public/desktop.js");
+  async function bind(id) {
+    const { call, store } = fixture(async () => ({
+      subject: id,
+      invitation: "link",
+    }));
+    const invited = (await call(host, input)).body;
+    assert(!invited.guestKey);
+    const rid = invited.id;
+    const joined = (
+      await call(id, {
+        op: "join",
+        id: rid,
+        version: invited.version,
+        assistants: true,
+      })
+    ).body;
+    assert(!joined.guestKey);
+    const pending = (
+      await call(host, {
+        op: "add",
+        id: rid,
+        desktop: true,
+        name: "Addi",
+        destination: "Codex",
+        existing: true,
+        mcp: false,
+      })
+    ).body;
+    const profile = pending.profiles[0].id;
+    assert(!pending.guestKey);
+    const allowed = (await call(id, { op: "allow", id: rid, profile })).body;
+    assert(!allowed.guestKey);
+    const view = (
+      await call(host, {
+        op: "view",
+        guestKey: "f".repeat(64),
+        guest: randomUUID(),
+      })
+    ).body;
+    const route = desktopRoute(view, profile);
+    assert.match(view.guestKey, /^[a-f0-9]{64}$/);
+    assert(!JSON.stringify(view).includes(id));
+    assert(!JSON.stringify(await store.read()).includes(view.guestKey));
+    assert(!desktopRoute(allowed, profile));
+    assert(matchesRoute(route, view));
+    for (const patch of [
+      { guestKey: undefined },
+      { id: randomUUID() },
+      { guestKey: "b".repeat(64) },
+      { role: "guest" },
+      { expires: 1 },
+      { profiles: [] },
+      { status: "closed" },
+    ])
+      assert(!matchesRoute(route, { ...view, ...patch }));
+    assert(!desktopRoute(view, randomUUID()));
+    const revoked = (await call(host, { op: "remove", id: rid, profile })).body;
+    assert(!revoked.guestKey);
+    return { view, route };
+  }
+  const a = await bind(guest),
+    again = await bind(guest),
+    b = await bind(randomUUID());
+  assert.equal(a.route.guest, again.route.guest);
+  assert.notEqual(a.route.guest, b.route.guest);
+  assert(!matchesRoute(a.route, again.view));
+  assert(!matchesRoute(a.route, b.view));
+});

@@ -43,3 +43,5 @@ This CDK project synthesizes a private S3 origin, CloudFront, an admin-created-o
 The [first sandbox deployment](docs/releases/2026-12-23.md) reached the managed login page. The host signed in. A full two-device session and new-guest invitation delivery still need verification.
 
 See [connection status and receipts](docs/hosted-pilot.md#connection-and-receipts) for time zones and recovery after a sleeping device.
+
+For paired desktops use the [v2 per-guest companion protocol](docs/hosted-pilot.md#per-guest-desktop-routing--v2). Existing v1 launch links must be replaced. Manual sharing remains available without pairing.

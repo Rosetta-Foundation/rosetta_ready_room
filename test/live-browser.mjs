@@ -7,7 +7,7 @@ export function liveFixture() {
   const origin = "http://127.0.0.1:51234";
   return {
     dropAfterCommit: ["liveClaim", "liveShare", "livePulse"],
-    url: "https://room.invalid/#desktop=51234." + proof + "." + owner,
+    url: "https://room.invalid/#desktop=v2.51234." + proof + "." + owner,
     async review(host, guest, store) {
       const batches = [];
       await host.context().route(origin + "/live", (route) =>
@@ -15,7 +15,10 @@ export function liveFixture() {
           contentType: "text/html",
           body: `<script>
      const tell=(kind,more={})=>opener.postMessage({kind,proof:"${proof}",...more},"https://room.invalid");
+     let route;
      window.onmessage=e=>{
+       if(e.data.kind==="liveSetup")route=e.data.route;
+       if(e.data.kind==="liveBatch" && (!route?.guest || JSON.stringify(route)!==JSON.stringify(e.data.route)))throw Error("Missing route");
        const {kind,owner,claim,lines}=e.data;
        if(kind==="liveSetup" && owner==="${owner}")tell("liveOffer",{automatic:true,chronicle:false,rehearsal:false});
        if(kind==="liveCheck")tell("liveReady");
