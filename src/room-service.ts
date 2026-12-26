@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { parseDiscussion } from "./discussion.js";
 import { liveControl } from "./live.js";
 import { normalizeEmail, type IGuestDirectory } from "./guest-directory.js";
@@ -408,6 +409,21 @@ export class RoomService implements IRoomService {
     return ok({
       ...base,
       status: "active",
+      // A correlation key, never an authorization grant. Scope it to the
+      // verified pair and pool. No guest-supplied identity or thread IDs.
+      ...(host &&
+        profiles.some((p) => p.desktop && p.owner === "host" && p.approved) && {
+          guestKey: createHash("sha256")
+            .update(
+              JSON.stringify([
+                "desktop-v2",
+                this._config.pool ?? "local",
+                room.host,
+                room.guest,
+              ]),
+            )
+            .digest("hex"),
+        }),
       ...(room.discussion && { discussion: room.discussion }),
       profiles,
       lines,

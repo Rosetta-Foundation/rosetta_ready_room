@@ -7,9 +7,46 @@ export function pairDesktop() {
     sessionStorage.setItem("desktop", hash.slice(8));
   }
   const data = sessionStorage.getItem("desktop") ?? "";
-  const m = /^([1-9]\d{3,4})\.([\w-]{43})\.([\w-]{43})$/.exec(data);
+  const m = /^v2\.([1-9]\d{3,4})\.([\w-]{43})\.([\w-]{43})$/.exec(data);
   if (!m || Number(m[1]) > 65535) return;
   return { origin: "http://127.0.0.1:" + m[1], proof: m[2], owner: m[3] };
+}
+
+// This value travels only between the verified host tab and its paired popup.
+export function desktopRoute(room, profile) {
+  if (
+    room?.role !== "host" ||
+    room.status !== "active" ||
+    !room.profiles?.some(
+      (p) => p.id === profile && p.desktop && p.approved && p.owner === "host",
+    ) ||
+    typeof room.guestKey !== "string" ||
+    !/^[a-f0-9]{64}$/.test(room.guestKey) ||
+    !Number.isSafeInteger(room.expires) ||
+    room.expires * 1000 <= Date.now() ||
+    ![room.id, profile].every(
+      (x) =>
+        typeof x === "string" &&
+        /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x),
+    )
+  )
+    return;
+  return {
+    room: room.id,
+    profile,
+    guest: room.guestKey,
+    until: room.expires * 1000,
+  };
+}
+
+export function matchesRoute(binding, room) {
+  const active = binding && desktopRoute(room, binding.profile);
+  return (
+    !!active &&
+    active.room === binding.room &&
+    active.guest === binding.guest &&
+    active.until === binding.until
+  );
 }
 
 export function reviewOnDesktop(

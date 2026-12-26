@@ -11,7 +11,12 @@ import {
   reviewQuestion,
 } from "./prompt.js";
 import { render } from "./format.js";
-import { pairDesktop, reviewOnDesktop } from "./desktop.js";
+import {
+  pairDesktop,
+  reviewOnDesktop,
+  desktopRoute,
+  matchesRoute,
+} from "./desktop.js";
 let desktop, disconnect, updates;
 const $ = (id) => document.getElementById(id);
 const visible = (id, show) => ($(id).hidden = !show);
@@ -485,7 +490,11 @@ $("jump").onclick = () => {
 function describe(p) {
   return [
     p.destination,
-    p.existing ? "Existing conversation" : "New conversation",
+    p.desktop
+      ? "Guest-specific conversation · previous messages may be retained and used"
+      : p.existing
+        ? "Existing conversation"
+        : "New conversation",
     p.desktop
       ? "Owner’s Mac · private review or separately approved live chat"
       : p.mcp
@@ -778,10 +787,17 @@ $("desktop").onclick = () => {
     return;
   const frozen = selection,
     original = $("answer").value;
+  const route = desktopRoute(current, frozen.profile);
+  if (!route) {
+    $("copied").textContent =
+      "Cannot verify the guest. Refresh the room and relaunch the Mac companion.";
+    return;
+  }
   const s = current.profiles.find((p) => p.id === frozen.profile).selection;
   disconnect?.();
   disconnect = reviewOnDesktop(desktop, {
     payload: {
+      route,
       question: reviewQuestion($("question").value.slice(0, 2500)),
       expires: s.expiresAt,
       lines: dialogue(frozen.lines, frozen.from, frozen.through),
@@ -790,6 +806,7 @@ $("desktop").onclick = () => {
       selection === frozen &&
       (await authorized()) &&
       selection === frozen &&
+      matchesRoute(route, current) &&
       Date.now() < s.expiresAt,
     note: (message) => {
       $("copied").textContent = message;

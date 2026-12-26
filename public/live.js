@@ -1,3 +1,4 @@
+import { desktopRoute, matchesRoute } from "./desktop.js";
 import { dialogue } from "./prompt.js";
 
 const $ = (id) => document.getElementById(id);
@@ -105,6 +106,7 @@ export function liveController({ room, desktop, send, locked }) {
       driver &&
       (!p ||
         driver.profile !== p.id ||
+        !matchesRoute(driver.route, room()) ||
         (driver.session && driver.session !== live?.id))
     )
       detach();
@@ -166,6 +168,12 @@ export function liveController({ room, desktop, send, locked }) {
     const p = profile(room()),
       pair = desktop();
     if (!pair || !p || p.live || room().role !== "host") return;
+    const route = desktopRoute(room(), p.id);
+    if (!route) {
+      $("notice").textContent =
+        "Cannot verify the guest. Refresh the room before going live.";
+      return;
+    }
     const popup = window.open(
       pair.origin + "/live",
       "_blank",
@@ -178,6 +186,7 @@ export function liveController({ room, desktop, send, locked }) {
     }
     const d = (driver = {
       popup,
+      route,
       pair,
       profile: p.id,
       lastContact: Date.now(),
@@ -236,6 +245,7 @@ export function liveController({ room, desktop, send, locked }) {
         reviewed,
         claim,
       } = e.data;
+      if (!matchesRoute(d.route, room())) return detach();
       d.lastContact = Date.now();
       if (d.stale) {
         d.stale = false;
@@ -253,7 +263,7 @@ export function liveController({ room, desktop, send, locked }) {
       if (kind === "liveError") return fail();
       if (kind === "liveHello" && d.phase === "opening") {
         d.phase = "settings";
-        tell(d, "liveSetup", { owner: pair.owner });
+        tell(d, "liveSetup", { owner: pair.owner, route: d.route });
       } else if (kind === "liveOffer" && d.phase === "settings") {
         d.phase = "offering";
         const ok = await send("liveOffer", {
@@ -296,6 +306,7 @@ export function liveController({ room, desktop, send, locked }) {
           return fail();
         d.phase = "answering";
         tell(d, "liveBatch", {
+          route: d.route,
           claim: batch.id,
           lines: dialogue(room().lines, batch.from, batch.through).filter(
             (l) => l.speaker === "Host" || l.speaker === "Guest",

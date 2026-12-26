@@ -84,3 +84,13 @@ Use single lines and exactly seven questions. Limits are 80 UTF-16 units for the
 The browser previews locally and sends only the listed fields with the host's open or invite request. They become part of the temporary room record. The invited guest receives them after joining. The invitation link and welcome email do not contain them. Closing removes them from the active record. Keep personal discussion files outside public repositories.
 
 Open **Seven questions** below Temporal Loom. Choose a bookmark to light the matching star, or choose **Clear bookmark**. Each tab keeps its own mark in memory across chat updates and reconnections. Reloading, ending the session or losing access clears it. Marking a question sends no chat message, assistant request or progress signal. The separate live option to include a reference still requires the host's choice.
+
+## Per-guest desktop routing · v2
+
+The paired host must relaunch the updated companion and use its new tab. A v1 pairing cannot open the v2 controls. Unpaired copying stays manual. Refresh old tabs on both devices. End any earlier live agreement first.
+
+After admission and desktop approval, only the host view includes a stable opaque guest key. The service derives it from the deployment’s user pool and the authenticated host and admitted guest subjects. It is a pseudonymous correlation key, not an access grant. Changing accounts or replacing the pool creates a new identity. Names, book fields, addresses and messages never choose a thread.
+
+The host tab passes the key, room ID, desktop profile ID and room expiry to the paired local window for manual review or live setup. Live batches repeat this binding. Stale or mismatched views stop the handoff. Existing grant, host initiation, claim, review and cancellation requirements still apply. The trusted host tab and local companion enforce routing. This is not protection against a compromised host.
+
+The companion keeps thread IDs local, asks the host to create or resume the guest conversation, and must never fall back to another conversation. Treat rehearsal and real discussions separately. Room closure does not delete local or provider conversation history. Confirm retention with the guest before sharing. A separate thread provides conversational separation, not a separate computer or provider account.
