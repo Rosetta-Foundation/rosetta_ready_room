@@ -71,6 +71,15 @@ const socketHost =
   socket.ref + ".execute-api." + stack.region + "." + stack.urlSuffix;
 const updates = "wss://" + socketHost + "/live";
 const headers = new cf.ResponseHeadersPolicy(stack, "Headers", {
+  customHeadersBehavior: {
+    customHeaders: [
+      {
+        header: "X-Robots-Tag",
+        value: "noindex, nofollow, noarchive, nosnippet, noimageindex",
+        override: true,
+      },
+    ],
+  },
   securityHeadersBehavior: {
     contentSecurityPolicy: {
       contentSecurityPolicy:

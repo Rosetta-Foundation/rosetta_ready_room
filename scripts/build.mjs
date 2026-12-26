@@ -17,6 +17,6 @@ await build({
   bundle: true,
   outfile: "dist/site/client.js",
 });
-for (const file of ["index.html", "room.css", "addi.png"])
+for (const file of ["index.html", "room.css", "addi.png", "robots.txt"])
   await copyFile("public/" + file, "dist/site/" + file);
 await writeFile("dist/api/package.json", JSON.stringify({ type: "commonjs" }));
