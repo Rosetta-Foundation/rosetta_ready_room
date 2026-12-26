@@ -130,6 +130,20 @@ export async function hosted(browser, desktop) {
   const [h, g] = await Promise.all([join(host), join(guest)]);
   await h.page.fill("#guest", "reader+test@example.com");
   await h.page.check("#notify");
+  await h.page.click("#discussionSetup summary");
+  await h.page.setInputFiles("#discussionFile", {
+    name: "example.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        title: "Field notes",
+        hostName: "Alex",
+        guestName: "Sam",
+        questions: Array.from({ length: 7 }, (_, i) => "Prompt " + i),
+      }),
+    ),
+  });
+  await h.page.check("#shareDiscussion");
   h.page.once("dialog", (d) => d.accept());
   await h.page.check("#offer");
   await h.page.click("#setup button");
@@ -138,6 +152,8 @@ export async function hosted(browser, desktop) {
   await g.page.click("#join");
   await g.page.waitForSelector("#text");
   await g.page.getByText("Room connected", { exact: true }).waitFor();
+  await g.page.click("#topics summary");
+  await g.page.locator("#questions button").nth(3).click();
   await g.page.context().setOffline(true);
   await g.page.getByText(/Offline · waiting/).waitFor();
   await g.page.context().setOffline(false);
@@ -151,6 +167,8 @@ export async function hosted(browser, desktop) {
   await g.page.click("#send");
   await h.page.getByText("one delivery").waitFor();
   assert.equal((await store.read()).lines.length, 1);
+  assert.equal(await g.page.innerText("#mark span"), "Prompt 3");
+  assert(!(await h.page.isVisible("#mark")));
   if (desktop) await desktop.review(h.page, g.page, store);
   const outsider = await join(randomUUID());
   await outsider.page.getByText("Access ended").waitFor();
@@ -158,6 +176,11 @@ export async function hosted(browser, desktop) {
   g.expire();
   await g.page.getByText("Access ended").waitFor();
   assert.equal(await g.page.locator("article").count(), 0);
+  assert.equal(
+    await g.page.locator("#questions button,#north .lit").count(),
+    0,
+  );
+  assert(!(await g.page.textContent("body")).includes("Field notes"));
   assert.equal(
     await g.page.evaluate(() => sessionStorage.getItem("access")),
     null,

@@ -1,3 +1,4 @@
+import { discussion } from "./discussion.js";
 import { observeRoom } from "./updates.js";
 import { liveController } from "./live.js";
 import { signIn, finish, signOut } from "./auth.js";
@@ -58,6 +59,7 @@ function stop(message) {
   updates?.close();
   liveDriver.detach();
   stopped = true;
+  discussion.reset();
   current = retry = null;
   if (dialog.open) dialog.close();
   clearSelection();
@@ -215,9 +217,13 @@ function display(room) {
   visible("copyId", room.status === "waiting" && !room.emailInvites);
   visible("join", room.status === "consent");
   visible("consent", room.status === "consent" && room.assistants);
-  $("identity").textContent = room.role
-    ? "You are the " + room.role
-    : "Invitation only";
+  if (!room.discussion)
+    $("identity").textContent = room.role
+      ? "You are the " + room.role
+      : "Invitation only";
+  if (room.status !== "setup") discussion.clearFile();
+  if (active && room.discussion && old?.status !== "active")
+    discussion.show(room.discussion, room.role);
   if (!active) {
     const messages = {
       preparing: [
@@ -416,6 +422,8 @@ $("text").onkeydown = (e) => {
 };
 $("setup").onsubmit = (e) => {
   e.preventDefault();
+  const book = discussion.selection();
+  if (!book) return;
   if (current.emailInvites) {
     const email = $("guest").value.trim(),
       notify = $("notify").checked;
@@ -430,10 +438,11 @@ $("setup").onsubmit = (e) => {
       )
     )
       return;
-    send("invite", { email, notify, assistants: $("offer").checked });
+    send("invite", { ...book, email, notify, assistants: $("offer").checked });
     return;
   }
   send("open", {
+    ...book,
     guest: $("guest").value.trim(),
     assistants: $("offer").checked,
   });

@@ -55,3 +55,32 @@ The signed-in browser requests a single-use ticket for the current room over the
 Deploy from a reviewed build. Preserve the existing host subject and login prefix. Check that the identity pool and distribution stay in place, the pool is invitation-only, and the application role receives only the two guest actions on that pool. The invitation template uses the generated site address. The distribution’s browser policy derives its login origin from the prefix parameter to avoid a dependency cycle.
 
 Run the [local checks](local-rehearsal.md) with invented messages before a remote trial. Verify delivery, login, access from separate networks, withdrawal, sign-out, expiry and closure with consenting test participants. No assistant is required.
+
+## First Light and seven questions
+
+To start a book discussion, open **Book discussion · optional** in host setup. Choose a local JSON file, review the preview and check **Share these details with the invited guest** before opening the room. Remove the file to continue with a regular session. This works in the local rehearsal too.
+
+Here is a fictional example.
+
+```json
+{
+  "title": "The Far Shore",
+  "hostName": "Sam",
+  "guestName": "Jo",
+  "questions": [
+    "Who is speaking?",
+    "Where does the crossing begin?",
+    "Who stays behind?",
+    "What did the narrator miss?",
+    "Whose account changes?",
+    "Which passage would you revisit?",
+    "What happens next?"
+  ]
+}
+```
+
+Use single lines and exactly seven questions. Limits are 80 UTF-16 units for the title, 32 per display name and 300 per question. The file must be at most 20,000 bytes. Display names are host-supplied labels. The service uses the authenticated host and guest roles for access, transcript attribution and assistant permissions.
+
+The browser previews locally and sends only the listed fields with the host's open or invite request. They become part of the temporary room record. The invited guest receives them after joining. The invitation link and welcome email do not contain them. Closing removes them from the active record. Keep personal discussion files outside public repositories.
+
+Open **Seven questions** below Temporal Loom. Choose a bookmark to light the matching star, or choose **Clear bookmark**. Each tab keeps its own mark in memory across chat updates and reconnections. Reloading, ending the session or losing access clears it. Marking a question sends no chat message, assistant request or progress signal. The separate live option to include a reference still requires the host's choice.

@@ -77,42 +77,67 @@ main > section {
 .hero small {
   color: #f4cd87;
 }
-.sky {
+main > section:first-child {
+  container-type: inline-size;
+}
+.hero {
+  background: linear-gradient(100deg, #1f4047, #163a44 46%, #082638 85%);
+  overflow-wrap: anywhere;
+}
+.hero h1,
+.hero p {
+  max-width: 58%;
+  text-wrap: balance;
+}
+.plate {
   position: absolute;
   right: 0;
-  bottom: -42px;
-  width: 230px;
-  height: 200px;
-  background: radial-gradient(
-    circle,
-    #f4cc88 0 30%,
-    transparent 30.6% 40%,
-    #ffffff44 40.3%,
-    transparent 40.8% 46%,
-    #ffffff44 46.3%,
-    transparent 46.8%
-  );
+  bottom: 0;
+  height: auto;
+  width: min(388px, 58%);
   z-index: -1;
-  padding-top: 36px;
-  font-size: 23px;
+  pointer-events: none;
 }
-.sky:after,
-.sky:before {
-  content: "";
-  position: absolute;
-  width: 380px;
-  height: 120px;
-  border-radius: 50%;
-  left: -100px;
-  bottom: -40px;
-  background: #65847f;
-  transform: rotate(-8deg);
+.hero.book .original-stars,
+.hero:not(.book) .new-stars {
+  display: none;
 }
-.sky:after {
-  background: #325c60;
-  left: -150px;
-  bottom: -50px;
-  transform: rotate(8deg);
+.pick {
+  opacity: 0;
+}
+.lit .pick {
+  opacity: 1;
+}
+.lit .node {
+  fill: #fff7da;
+  stroke: #ffcb64;
+  stroke-width: 2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pick {
+    transition: opacity 0.16s ease;
+  }
+}
+@container (max-width:640px) {
+  .hero .plate {
+    width: 70%;
+    right: -2%;
+    mask-image: linear-gradient(transparent, #000 12%);
+  }
+  .hero h1 {
+    font-size: clamp(25px, 5.8cqw, 33px);
+    line-height: 1.03;
+    max-width: 52%;
+    margin: 6px 0;
+  }
+  .hero small {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+  }
+  .hero #identity {
+    font-size: 12px;
+    max-width: 50%;
+  }
 }
 h1,
 h2 {
@@ -338,10 +363,7 @@ th {
   .hero {
     padding: 18px;
   }
-  .sky {
-    right: -75px;
-    opacity: 0.48;
-  }
+
   #entry {
     padding: 20px;
   }
@@ -647,5 +669,134 @@ dialog .actions {
   }
   #transport {
     padding: 4px 14px;
+  }
+}
+#discussionSetup {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#discussionFile {
+  font-size: 14px;
+  cursor: pointer;
+}
+#clearFile {
+  width: auto;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 8px 12px;
+}
+#topics {
+  background: #fcf8ec;
+  border-bottom: 1px solid #ede3cf;
+  color: #51442b;
+  overflow-wrap: anywhere;
+}
+#topics details {
+  margin: 0;
+}
+#topics summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 22px;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #715125;
+}
+#topics summary::-webkit-details-marker {
+  display: none;
+}
+#topics summary:after {
+  content: "＋";
+  margin-left: auto;
+  font-size: 17px;
+}
+#topics details[open] summary:after {
+  content: "−";
+}
+#topics summary:focus-visible {
+  outline: 2px solid #285f57;
+  outline-offset: -3px;
+}
+#topics svg {
+  flex: none;
+}
+#topics p {
+  font-size: 13px;
+  color: #66583d;
+  margin: 0 22px 6px;
+}
+#questions {
+  padding: 0 20px 12px 44px;
+  margin: 0;
+}
+#questions li::marker {
+  font: italic 17px Georgia;
+  color: #895514;
+}
+#questions button {
+  display: block;
+  width: 100%;
+  color: #234b45;
+  background: transparent;
+  text-align: left;
+  font-weight: 500;
+  padding: 6px 9px;
+  line-height: 1.4;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+#questions button:hover,
+#questions button[aria-pressed="true"] {
+  background: #f3e6c9;
+}
+#mark {
+  padding: 0 22px 8px;
+  font: 18px/1.35 Georgia;
+}
+#mark button {
+  background: none;
+  color: #6a4d22;
+  font: 13px system-ui;
+  text-decoration: underline;
+  padding: 7px;
+}
+@media (max-width: 760px) {
+  #topics summary {
+    padding: 8px 12px;
+  }
+  #topics p {
+    margin-inline: 12px;
+  }
+  #questions {
+    padding: 0 10px 10px 34px;
+  }
+  #mark {
+    padding: 0 12px 6px;
+  }
+}
+
+/* Let the transcript absorb changes in the question, controls and screen
+   height. Small screens can still scroll the page to reach the composer. */
+main > section:has(.hero.book) {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 88px);
+}
+.hero.book ~ #chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+main .hero.book ~ #chat #thread {
+  height: 0;
+  min-height: 160px;
+  flex: 1 0 160px;
+}
+@media (max-width: 760px) {
+  main > section:has(.hero.book) {
+    min-height: calc(100dvh - 70px);
   }
 }

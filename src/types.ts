@@ -1,3 +1,4 @@
+import type { Discussion } from "./discussion.js";
 import type { Live } from "./live.js";
 export const ROOM_TOKENS = {
   pool: Symbol.for("GuestPool"),
@@ -48,6 +49,7 @@ export type Line = {
   through?: number;
 };
 export type Room = {
+  discussion?: Discussion;
   id: string;
   version: number;
   host: string;
@@ -69,6 +71,7 @@ export type Config = {
   uuid: () => string;
 };
 export type Input = {
+  discussion?: unknown;
   op?: unknown;
   automatic?: unknown;
   chronicle?: unknown;
