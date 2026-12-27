@@ -40,6 +40,7 @@ assert.deepEqual(readdirSync("dist/site").sort(), [
   "addi.png",
   "client.js",
   "index.html",
+  "robots.txt",
   "room.css",
 ]);
 assert.deepEqual(readdirSync("dist/api").sort(), ["index.js", "package.json"]);
@@ -95,4 +96,25 @@ assert(
       (k) => template.Resources[k].Type === "AWS::Cognito::UserPoolDomain",
     ),
   ),
+);
+
+const policy = "noindex, nofollow, noarchive, nosnippet, noimageindex";
+assert.deepEqual(
+  readFileSync("dist/site/robots.txt", "utf8").trim().split(/\r?\n/),
+  ["User-agent: *", "Disallow: /"],
+);
+const head = readFileSync("dist/site/index.html", "utf8").split("</head>")[0];
+assert.equal(
+  head.match(/<meta\s+name="robots"\s+content="([^"]+)"/i)?.[1],
+  policy,
+);
+const custom = one("AWS::CloudFront::ResponseHeadersPolicy")
+  .ResponseHeadersPolicyConfig.CustomHeadersConfig.Items;
+assert.deepEqual(
+  custom.find((item) => item.Header.toLowerCase() === "x-robots-tag"),
+  { Header: "X-Robots-Tag", Override: true, Value: policy },
+);
+assert(
+  one("AWS::CloudFront::Distribution").DistributionConfig.DefaultCacheBehavior
+    .ResponseHeadersPolicyId,
 );

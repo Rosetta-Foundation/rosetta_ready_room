@@ -94,3 +94,7 @@ After admission and desktop approval, only the host view includes a stable opaqu
 The host tab passes the key, room ID, desktop profile ID and room expiry to the paired local window for manual review or live setup. Live batches repeat this binding. Stale or mismatched views stop the handoff. Existing grant, host initiation, claim, review and cancellation requirements still apply. The trusted host tab and local companion enforce routing. This is not protection against a compromised host.
 
 The companion keeps thread IDs local, asks the host to create or resume the guest conversation, and must never fall back to another conversation. Treat rehearsal and real discussions separately. Room closure does not delete local or provider conversation history. Confirm retention with the guest before sharing. A separate thread provides conversational separation, not a separate computer or provider account.
+
+## Crawler policy
+
+The site serves a root robots.txt that asks all user agents, including AI crawlers, to stay out. HTML metadata and the CloudFront X-Robots-Tag response header also request no indexing, following, archiving, snippets or image indexing. These are voluntary directives. A crawler that honors the crawl block may never read the indexing directives, and a link can still reveal a URL. Keep invitation links private. The sign-in and room authorization checks remain essential.
