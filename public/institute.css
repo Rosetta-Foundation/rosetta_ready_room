@@ -1,0 +1,110 @@
+/* Rosetta Institute 1.0 | Generated from tokens.json */
+:root {
+  --ri-fonts-display: Georgia, 'Times New Roman', serif;
+  --ri-fonts-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --ri-fonts-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --ri-size-caption: 0.75rem;
+  --ri-size-label: 0.875rem;
+  --ri-size-body: 1rem;
+  --ri-size-reading: 1.125rem;
+  --ri-size-heading: 1.5rem;
+  --ri-size-title: clamp(2rem, 4vw, 3.25rem);
+  --ri-size-display: clamp(2.625rem, 6.4vw, 5.75rem);
+  --ri-leading-tight: 1.08;
+  --ri-leading-ui: 1.45;
+  --ri-leading-reading: 1.62;
+  --ri-space-1: 4px;
+  --ri-space-2: 8px;
+  --ri-space-3: 12px;
+  --ri-space-4: 16px;
+  --ri-space-5: 20px;
+  --ri-space-6: 24px;
+  --ri-space-8: 32px;
+  --ri-space-10: 40px;
+  --ri-space-12: 48px;
+  --ri-space-16: 64px;
+  --ri-space-20: 80px;
+  --ri-radius-small: 6px;
+  --ri-radius-control: 10px;
+  --ri-radius-panel: 18px;
+  --ri-radius-round: 999px;
+  --ri-motion-quick: 120ms;
+  --ri-motion-standard: 200ms;
+  --ri-layout-max: 1280px;
+  --ri-layout-measure: 68ch;
+  --ri-layout-target: 44px;
+  --ri-layout-gutter: clamp(16px, 4vw, 56px);
+}
+:root, [data-ri-theme="midnight"] {
+  color-scheme: dark;
+  --ri-paper: #08121F;
+  --ri-surface: #0E1E30;
+  --ri-raised: #152C44;
+  --ri-ink: #FFF4DF;
+  --ri-muted: #A7BED3;
+  --ri-thread: #75E5D1;
+  --ri-gold: #FFCA78;
+  --ri-rule: #2B4359;
+  --ri-edge: #6886A0;
+  --ri-danger: #FFA8A0;
+  --ri-info: #9ECFFF;
+  --ri-action: var(--ri-thread);
+  --ri-on-action: var(--ri-paper);
+  --ri-focus: var(--ri-gold);
+  --ri-warning: var(--ri-gold);
+  --ri-success: var(--ri-thread);
+  --ri-error: var(--ri-danger);
+  --ri-disabled: var(--ri-muted);
+  --ri-link: var(--ri-thread);
+  --ri-control-border: var(--ri-edge);
+  --ri-divider: var(--ri-rule);
+}
+[data-ri-theme="harbor"] {
+  color-scheme: dark;
+  --ri-paper: #082426;
+  --ri-surface: #103739;
+  --ri-raised: #184143;
+  --ri-ink: #FFF5DF;
+  --ri-muted: #B5CECD;
+  --ri-thread: #C4DDDC;
+  --ri-gold: #F6CB77;
+  --ri-rule: #325657;
+  --ri-edge: #7CA09F;
+  --ri-danger: #FFB3A7;
+  --ri-info: #ADE1FC;
+  --ri-action: var(--ri-thread);
+  --ri-on-action: var(--ri-paper);
+  --ri-focus: var(--ri-gold);
+  --ri-warning: var(--ri-gold);
+  --ri-success: var(--ri-thread);
+  --ri-error: var(--ri-danger);
+  --ri-disabled: var(--ri-muted);
+  --ri-link: var(--ri-thread);
+  --ri-control-border: var(--ri-edge);
+  --ri-divider: var(--ri-rule);
+}
+[data-ri-theme="daylight"] {
+  color-scheme: light;
+  --ri-paper: #F5F0E6;
+  --ri-surface: #FFFCF4;
+  --ri-raised: #EEE9DD;
+  --ri-ink: #143339;
+  --ri-muted: #455F63;
+  --ri-thread: #006868;
+  --ri-gold: #8C4804;
+  --ri-rule: #C9D1C7;
+  --ri-edge: #657C79;
+  --ri-danger: #9B3029;
+  --ri-info: #225591;
+  --ri-action: var(--ri-thread);
+  --ri-on-action: var(--ri-paper);
+  --ri-focus: var(--ri-gold);
+  --ri-warning: var(--ri-gold);
+  --ri-success: var(--ri-thread);
+  --ri-error: var(--ri-danger);
+  --ri-disabled: var(--ri-muted);
+  --ri-link: var(--ri-thread);
+  --ri-control-border: var(--ri-edge);
+  --ri-divider: var(--ri-rule);
+}
+@media (prefers-reduced-motion: reduce) { :root { --ri-motion-standard: 0ms; --ri-motion-quick: 0ms; } }

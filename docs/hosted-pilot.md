@@ -10,6 +10,19 @@
 
 The host alone can invite. The service reserves the room before contacting Cognito, releases a failed reservation and lets an interrupted one expire after 45 seconds. Check the current room before retrying an uncertain send. A login can exist even if delivery or room creation failed. Use the link for a returning user. Account administration is limited to looking up and creating users in this stack’s pool. Email addresses stay out of room records. One person controlling two inbox aliases can exercise both interfaces but cannot establish another person’s consent.
 
+## Reading and replying
+
+Choose **Midnight**, **Harbor** or **Daylight** in the header. Midnight is the default. The browser remembers the theme when local storage is available. The choice stays on that device.
+
+Use **Room details** to open or hide session controls, assistant permissions and the option to leave or close the room. On narrow screens these controls start collapsed below the conversation. A pending assistant request has a shortcut above the transcript. Live status and disconnect stay in the conversation.
+
+1. Highlight part of a single message. Choose **Quote** or press Alt+Q (Option+Q on Mac). **Copy** puts just the selected text on your clipboard. You can also tab to a message’s **Quote** button and press Enter to quote the whole message.
+2. Write below the quote. Each new quote goes at the end of your draft, even if you selected text in the editor. **Undo** reverses one edit at a time. Shorten a quote or paste if it would exceed 2,500 characters, including Markdown.
+3. Format selected text with the toolbar. Use Command or Ctrl with B for bold, I for italic and Z for undo. Shift+Enter adds a line. **Preview** renders your draft locally. Choose **Edit** to keep writing, or send the message.
+4. In preview or in the conversation, select the speaker and message number above a quote to go back to the original. Quotes are editable, so check the original when the exact wording matters.
+
+Unsent drafts and editor history live in the open page. Reloading loses them. Closing the room clears them. Copies made on your clipboard remain there.
+
 ## Optional desktop review
 
 The ordinary room supports manual copy and review. A private companion can open the site on the host’s computer with a temporary pairing in a URL fragment. Only launch a companion you trust. Never share the launcher or its pairing link. The deployed code contains no private companion, workspace path, personal thread identifier, provider key or archive connection.

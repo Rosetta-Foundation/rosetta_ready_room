@@ -7,14 +7,65 @@
       name="robots"
       content="noindex, nofollow, noarchive, nosnippet, noimageindex"
     />
-    <title>Ready Room · Rosetta</title>
+    <title>Ready Room · Rosetta Institute</title>
     <link rel="stylesheet" href="/room.css" />
     <script src="/client.js" defer></script>
   </head>
   <body>
     <header>
-      <div><b>✳ Rosetta</b> <span>/</span> Ready Room</div>
+      <div class="brand">
+        <svg
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          width="40"
+          height="40"
+          viewBox="0 0 60 60"
+          fill="none"
+        >
+          <g stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+            <g transform="rotate(0 30 30)">
+              <circle cx="30" cy="9" r="4.4" fill="var(--ri-gold)" />
+              <path
+                d="M20.5 22Q30 13.5 39.5 22"
+                stroke="var(--ri-gold)"
+                fill="none"
+              />
+            </g>
+            <g transform="rotate(120 30 30)">
+              <circle cx="30" cy="9" r="4.4" fill="var(--ri-thread)" />
+              <path
+                d="M20.5 22Q30 13.5 39.5 22"
+                stroke="var(--ri-thread)"
+                fill="none"
+              />
+            </g>
+            <g transform="rotate(240 30 30)">
+              <circle cx="30" cy="9" r="4.4" fill="var(--ri-thread)" />
+              <path
+                d="M20.5 22Q30 13.5 39.5 22"
+                stroke="var(--ri-thread)"
+                fill="none"
+              />
+            </g>
+          </g></svg
+        ><b>Rosetta <span>Institute</span></b>
+      </div>
       <small id="mode">Private session</small>
+      <select id="theme" aria-label="Color theme">
+        <option value="midnight">Midnight</option>
+        <option value="harbor">Harbor</option>
+        <option value="daylight">Daylight</option>
+      </select>
+      <button
+        type="button"
+        class="quiet"
+        id="details"
+        aria-expanded="true"
+        aria-controls="sidebar"
+        hidden
+      >
+        Room details
+      </button>
     </header>
     <main>
       <section>
@@ -227,6 +278,7 @@
         </div>
         <div id="chat" hidden>
           <div class="bar">
+            <div id="transport" role="status">Connecting…</div>
             <span id="loom">Temporal Loom · local time</span
             ><span id="expiry"></span>
           </div>
@@ -257,7 +309,6 @@
               <button id="clearMark" type="button">Clear bookmark</button>
             </div>
           </div>
-          <div id="transport" role="status">Connecting…</div>
           <button class="quiet" hidden id="jump"></button>
           <section id="interrupted" role="status" hidden>
             <strong>Addi disconnected</strong
@@ -283,8 +334,34 @@
               <button id="stopLive" class="danger" hidden>Disconnect</button>
             </div>
           </div>
-          <div id="thread" role="log" aria-live="polite"></div>
-          <div class="bar">
+          <div
+            id="thread"
+            role="log"
+            tabindex="0"
+            aria-label="Conversation"
+            aria-live="polite"
+          ></div>
+          <div class="bar" id="messageBar">
+            <div id="excerpt" hidden>
+              <span id="source"></span
+              ><button type="button" id="copyText" class="quiet">Copy</button
+              ><button
+                type="button"
+                id="quoteText"
+                aria-keyshortcuts="Alt+Q"
+                title="Quote selection (Alt+Q)"
+              >
+                Quote</button
+              ><button
+                type="button"
+                class="quiet"
+                id="dismiss"
+                aria-label="Dismiss selection"
+              >
+                ✕
+              </button>
+            </div>
+
             <span id="count"></span>
             <div id="consult" hidden>
               <select aria-label="My assistant" id="choose"></select
@@ -292,25 +369,103 @@
             </div>
           </div>
           <form id="composer">
+            <div id="formatting" role="group" aria-label="Markdown formatting">
+              <button
+                type="button"
+                data-wrap="**"
+                aria-label="Bold"
+                title="Bold (⌘/Ctrl+B)"
+              >
+                <b>B</b>
+              </button>
+              <button
+                type="button"
+                data-wrap="*"
+                aria-label="Italic"
+                title="Italic (⌘/Ctrl+I)"
+              >
+                <i>I</i>
+              </button>
+              <button
+                type="button"
+                data-wrap="~~"
+                aria-label="Strikethrough"
+                title="Strikethrough"
+              >
+                <s>S</s>
+              </button>
+              <button
+                type="button"
+                data-wrap="&#96;"
+                aria-label="Inline code"
+                title="Inline code"
+              >
+                &lt;/&gt;
+              </button>
+              <button
+                type="button"
+                data-prefix="- "
+                aria-label="Bulleted list"
+                title="Bulleted list"
+              >
+                • ≡
+              </button>
+              <button
+                type="button"
+                data-prefix="&gt; "
+                aria-label="Block quote"
+                title="Block quote"
+              >
+                ❝
+              </button>
+              <button
+                type="button"
+                id="showDraft"
+                aria-expanded="false"
+                aria-controls="draftPreview"
+              >
+                Preview
+              </button>
+            </div>
+            <div id="draftPreview" class="prose" hidden></div>
             <textarea
               aria-label="Message"
               id="text"
+              autocomplete="off"
               required
               maxlength="2500"
               rows="2"
               placeholder="Write a message…"
             ></textarea>
             <div class="bar">
-              <span>Shift + Enter for a new line</span
+              <button
+                id="undo"
+                aria-label="Undo last edit"
+                class="quiet"
+                type="button"
+                disabled
+              >
+                Undo
+              </button>
+              <span id="hint">Shift + Enter for a new line</span
+              ><span id="editStatus" role="status"></span
+              ><span id="length">0 / 2500</span
               ><button id="send">Send ↑</button>
             </div>
           </form>
         </div>
         <p id="notice" role="status"></p>
       </section>
-      <aside>
+      <aside id="sidebar" aria-label="Room details">
         <section>
-          <small>THIS SESSION</small>
+          <button
+            class="quiet"
+            id="hideDetails"
+            aria-label="Hide room details"
+            hidden
+          >
+            ✕</button
+          ><small>THIS SESSION</small>
           <h2>Two people</h2>
           <p id="people">
             The host verifies one guest before the conversation begins.
