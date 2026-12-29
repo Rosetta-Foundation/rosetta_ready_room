@@ -1,0 +1,11 @@
+import 'reflect-metadata';
+import { Container } from 'inversify';
+import { BROWSER_TOKENS } from './types.js';
+import { RoomRepository, type IRoomRepository } from './room-repository.js';
+import { RoomService, type IRoomService } from './room-service.js';
+import { RoomHandler, type IRoomHandler } from './client.js';
+const container = new Container();
+container.bind<IRoomRepository>(BROWSER_TOKENS.repository).to(RoomRepository);
+container.bind<IRoomService>(BROWSER_TOKENS.service).to(RoomService);
+container.bind<IRoomHandler>(BROWSER_TOKENS.handler).to(RoomHandler);
+container.get<IRoomHandler>(BROWSER_TOKENS.handler).start();

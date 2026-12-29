@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { build } from "../dist/app.js";
 import { MemoryRepository } from "../dist/memory-repository.js";
-import { packet, elapsed } from "../public/prompt.js";
+import { packet, elapsed } from "../dist/typed/browser/prompt.js";
 const host = randomUUID(),
   guest = randomUUID(),
   other = randomUUID();

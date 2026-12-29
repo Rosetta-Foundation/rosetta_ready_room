@@ -1,12 +1,28 @@
+import type { ClientConfig, Snapshot } from './types.js';
+type Options = {
+  config: ClientConfig;
+  token: string;
+  room: () => Snapshot | null;
+  busy: () => boolean;
+  refresh: () => Promise<boolean>;
+  label: HTMLElement;
+};
 // WebSocket frames only invalidate the current snapshot. An authenticated
 // read after every open covers missed frames, including while a tab slept.
-export function observeRoom({ config, token, room, busy, refresh, label }) {
-  let socket,
+export function observeRoom({
+  config,
+  token,
+  room,
+  busy,
+  refresh,
+  label,
+}: Options) {
+  let socket: WebSocket | null = null,
     connecting = false,
-    retry,
+    retry: number | undefined,
     backoff = 1000,
-    check,
-    scheduled,
+    check: number | undefined,
+    scheduled: number | undefined,
     generation = 0,
     stopped = false;
   let network = navigator.onLine,
@@ -16,19 +32,19 @@ export function observeRoom({ config, token, room, busy, refresh, label }) {
     const online = network && navigator.onLine && synced;
     const direct = socket?.readyState === WebSocket.OPEN;
     label.dataset.health = !online
-      ? "offline"
+      ? 'offline'
       : direct || !config.updates
-        ? "online"
-        : "retry";
+        ? 'online'
+        : 'retry';
     label.textContent = !navigator.onLine
-      ? "Offline · waiting for network"
+      ? 'Offline · waiting for network'
       : !online
-        ? "Reconnecting to room…"
+        ? 'Reconnecting to room…'
         : direct
-          ? "Room connected"
+          ? 'Room connected'
           : config.updates
-            ? "Reconnecting · polling"
-            : "Room connected · polling";
+            ? 'Reconnecting · polling'
+            : 'Room connected · polling';
   }
   function sync(delay = 0) {
     clearTimeout(scheduled);
@@ -57,7 +73,7 @@ export function observeRoom({ config, token, room, busy, refresh, label }) {
     socket = null;
     old?.close();
   }
-  function lost(epoch) {
+  function lost(epoch: number) {
     if (epoch !== generation || stopped) return;
     reset();
     paint();
@@ -74,7 +90,7 @@ export function observeRoom({ config, token, room, busy, refresh, label }) {
       stopped ||
       !config.updates ||
       !navigator.onLine ||
-      room()?.status !== "active" ||
+      room()?.status !== 'active' ||
       !id ||
       connecting ||
       socket
@@ -83,24 +99,24 @@ export function observeRoom({ config, token, room, busy, refresh, label }) {
     const epoch = ++generation;
     connecting = true;
     try {
-      const res = await fetch(config.api + "/room", {
-        method: "POST",
+      const res = await fetch(config.api + '/room', {
+        method: 'POST',
         headers: {
-          Authorization: "Bearer " + token,
-          "Content-Type": "application/json",
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ op: "listen", id }),
-        redirect: "error",
-        cache: "no-store",
+        body: JSON.stringify({ op: 'listen', id }),
+        redirect: 'error',
+        cache: 'no-store',
         signal: AbortSignal.timeout(7000),
       });
       if (!res.ok) throw Error();
       const { ticket } = await res.json();
       if (epoch !== generation || stopped || id !== room()?.id) return;
       const url = new URL(config.updates);
-      if (url.protocol !== "wss:" || !/^[a-f0-9-]{36}$/.test(ticket))
+      if (url.protocol !== 'wss:' || !/^[a-f0-9-]{36}$/.test(ticket))
         throw Error();
-      url.searchParams.set("ticket", ticket);
+      url.searchParams.set('ticket', ticket);
       const ws = (socket = new WebSocket(url));
       retry = setTimeout(() => lost(epoch), 10000);
       ws.onopen = () => {
@@ -117,7 +133,7 @@ export function observeRoom({ config, token, room, busy, refresh, label }) {
           e.data instanceof Blob && e.data.size === 7
             ? await e.data.text()
             : e.data;
-        if (epoch === generation && signal === "changed") sync(50);
+        if (epoch === generation && signal === 'changed') sync(50);
       };
       ws.onclose = ws.onerror = () => lost(epoch);
     } catch {
@@ -143,12 +159,12 @@ export function observeRoom({ config, token, room, busy, refresh, label }) {
   const events = { online: wake, offline: wake, pageshow: wake };
   for (const [name, fn] of Object.entries(events))
     window.addEventListener(name, fn);
-  document.addEventListener("visibilitychange", visibility);
+  document.addEventListener('visibilitychange', visibility);
   paint();
   connect();
   schedule();
   return {
-    note(ok) {
+    note(ok: boolean) {
       if (stopped) return;
       network = navigator.onLine;
       synced = ok;
@@ -163,7 +179,7 @@ export function observeRoom({ config, token, room, busy, refresh, label }) {
       clearTimeout(scheduled);
       for (const [name, fn] of Object.entries(events))
         window.removeEventListener(name, fn);
-      document.removeEventListener("visibilitychange", visibility);
+      document.removeEventListener('visibilitychange', visibility);
     },
   };
 }

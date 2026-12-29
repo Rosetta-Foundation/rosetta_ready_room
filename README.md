@@ -29,6 +29,16 @@ Use Node 24 and Bun 1.3 or newer. Run `bun install --frozen-lockfile`. On macOS,
 - Messages have a 2,500-character limit. A room holds at most 500 messages and a 240,000-byte serialized state. One consistent read and conditional write protect the record version. Posting the same request ID with identical text is safe to retry in the same session. Stale room IDs cannot mutate another room. This design favors small tests over long-lived archives. No audio, attachments, unsolicited invitations or permanent transcripts.
 - Room access is account-based. A compromised account or a fresh invitation to the same account can grant access on other signed-in devices. Close a room before changing participants. Test sign-out, token expiry, account revocation and re-admission with disposable identities before any real invitation. Do not promise that closing can erase copies outside the service.
 
+## Application source
+
+Write application code in strict TypeScript. The server lives in [src](src/) and the UI starts in [browser/index.ts](browser/index.ts). The two compiler projects share contracts while keeping the browser free of Node globals. Keep the [typed control map](browser/dom.ts) in sync with [the page](public/index.html). The UI uses the DOM directly. No framework is required.
+
+Run `bun run typecheck` for both projects. The build also checks source coverage, compiles both projects and bundles the compiled browser entry as `dist/site/client.js`. Pull requests and pushes to main run type checks, tests and a two-participant browser rehearsal. The deployed JavaScript file is generated. Never edit it directly.
+
+- Keep static styles, markup and images in `public/`. The source guard checks `src/`, `browser/` and `public/` for JavaScript, missing compiler coverage and disabled checks. The page loads only the compiled entry.
+- The build scripts, infrastructure synthesis and source checks in `scripts/` and test harnesses in `test/` are tooling. Tests import compiled modules from `dist/`, so use the package test commands to build first.
+- The existing local rehearsal server, grants helper and stdio MCP connector are separate Node programs. They remain JavaScript outside this UI migration. Migrate them before extending their runtime behavior.
+
 ## Verification
 
 Run `bun run rehearse` for the [full offline rehearsal and recovery checklist](docs/local-rehearsal.md). It requires local Chrome and the Codex CLI. Run `bun run test` for session behavior and the browser authorization callback with test data. Run `bun run smoke` with local Chrome available for a desktop host and phone-sized guest in isolated browser contexts. Screenshots go into ignored `dist/`. Run `bun run synth && node test/template.mjs` to generate the sandbox template and inspect its guardrails. These checks use no live Cognito account, external AI or production transcript.

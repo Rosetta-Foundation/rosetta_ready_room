@@ -7,13 +7,14 @@
   },
   "scripts": {
     "prepare": "husky",
-    "build": "tsc && node scripts/build.mjs",
+    "build": "node scripts/check-source.mjs && tsc --noEmitOnError && tsc -p tsconfig.browser.json && node scripts/build.mjs",
     "test": "bun run build && node --test test/*.test.mjs",
     "rehearse": "bun run test && node --test test/continuity.mjs && CDK_OUTDIR=cdk.out node scripts/infra.mjs && node test/template.mjs && node test/browser.mjs",
     "smoke": "bun run build && node test/browser.mjs",
     "start": "bun run build && node scripts/local.mjs",
     "synth": "bun run build && cdk synth --quiet",
-    "format": "prettier --write src test public scripts package.json tsconfig.json"
+    "format": "prettier --write src browser test public scripts package.json tsconfig*.json",
+    "typecheck": "node scripts/check-source.mjs && tsc --noEmit && tsc -p tsconfig.browser.json --noEmit"
   },
   "dependencies": {
     "@aws-sdk/client-apigatewaymanagementapi": "3.1075.0",

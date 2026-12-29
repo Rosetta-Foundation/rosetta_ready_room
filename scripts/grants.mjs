@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
-import { dialogue } from "../public/prompt.js";
+import { dialogue } from "../dist/typed/browser/prompt.js";
 
 // Local rehearsal only. The desktop operator controls both seats and the filesystem.
 // A grant identifies one selection, never the owner's chat session.

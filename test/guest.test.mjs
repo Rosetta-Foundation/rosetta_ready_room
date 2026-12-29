@@ -129,7 +129,7 @@ test("Cognito provisions passwordless logins only on missing accounts and sends 
 });
 
 test("desktop identity follows the verified pair across rooms and only reaches the approved host", async () => {
-  const { desktopRoute, matchesRoute } = await import("../public/desktop.js");
+  const { desktopRoute, matchesRoute } = await import("../dist/typed/browser/desktop.js");
   async function bind(id) {
     const { call, store } = fixture(async () => ({
       subject: id,

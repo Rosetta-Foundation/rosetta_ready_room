@@ -12,8 +12,9 @@ await build({
   outfile: "dist/api/index.js",
 });
 await build({
-  entryPoints: ["public/client.js"],
+  entryPoints: ["dist/typed/browser/index.js"],
   platform: "browser",
+  minify: true,
   bundle: true,
   outfile: "dist/site/client.js",
 });
