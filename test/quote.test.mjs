@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { quoteDraft } from "../public/quote.js";
+import { quoteDraft } from "../dist/typed/browser/quote.js";
 import { marked } from "marked";
 
 test("quoted passages stay attributed and entirely inside the block", () => {

@@ -4,7 +4,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { rehearsal } from "./local-fixture.mjs";
-import { packet } from "../public/prompt.js";
+import { packet } from "../dist/typed/browser/prompt.js";
 
 test("stdio MCP exposes one frozen slice and no write authority", async (t) => {
   const { call, host, guest, origin, post, select } = await rehearsal(t);

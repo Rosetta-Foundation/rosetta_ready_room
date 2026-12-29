@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { finish, signIn } from "../public/auth.js";
+import { finish, signIn } from "../dist/typed/browser/auth.js";
 test("PKCE callback state is bound to the initiating tab, expires and is consumed once", async (t) => {
   const storage = new Map();
   const saved = {};
