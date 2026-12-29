@@ -12,7 +12,7 @@ The host alone can invite. The service reserves the room before contacting Cogni
 
 ## Reading and replying
 
-Choose **Midnight**, **Harbor** or **Daylight** in the header. Midnight is the default. The browser remembers the theme when local storage is available. The choice stays on that device.
+**System** follows your device, switching between Daylight and Midnight as the device changes. Choose **Midnight**, **Harbor** or **Daylight** in the header to keep a fixed theme. Existing choices carry over. System clears the saved override. The preference stays in this browser for this site. If storage is blocked the choice lasts for the current page.
 
 Use **Room details** to open or hide session controls, assistant permissions and the option to leave or close the room. On narrow screens these controls start collapsed below the conversation. A pending assistant request has a shortcut above the transcript. Live status and disconnect stay in the conversation.
 

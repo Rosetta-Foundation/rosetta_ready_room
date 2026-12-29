@@ -1,3 +1,4 @@
+import { checkAppearance } from "./appearance.mjs";
 import { checkEditor } from "./editor-browser.mjs";
 import { liveFixture } from "./live-browser.mjs";
 import { hosted } from "./hosted-browser.mjs";
@@ -7,6 +8,7 @@ import assert from "node:assert/strict";
 const { server, host, guest } = await start();
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
+  await checkAppearance(browser, host);
   const h = await browser.newPage({
     viewport: { width: 1280, height: 940 },
     timezoneId: "America/Chicago",

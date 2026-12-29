@@ -3,7 +3,7 @@ export async function checkEditor(h, g) {
   const draft = "Keep this 👓\nSecond line";
   const editor = h.locator("#text");
   await h.selectOption("#theme", "daylight");
-  assert.equal(await g.inputValue("#theme"), "midnight");
+  assert.equal(await g.inputValue("#theme"), "system");
   await h.click("#details");
   assert(!(await h.isVisible("#sidebar")));
   await editor.fill(draft);
