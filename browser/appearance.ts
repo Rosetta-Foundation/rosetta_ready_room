@@ -1,25 +1,50 @@
 import { $ } from './dom.js';
 
-const theme = $('theme');
-function apply() {
-  document.documentElement.dataset.riTheme = theme.value;
-}
-try {
-  const value = localStorage.getItem('ri-theme');
-  if (value && [...theme.options].some((o) => o.value === value))
-    theme.value = value;
-} catch {
-  /* Storage may be blocked in a private window. */
-}
-apply();
-theme.onchange = () => {
-  apply();
+/** Store the visitor's choice, never the palette inferred from the device. */
+function bindAppearance(
+  menu: HTMLSelectElement,
+  key: string,
+  apply: (theme: string) => void,
+) {
+  const media = window.matchMedia('(prefers-color-scheme: dark)');
+  const valid = (value: string | null) =>
+    Array.from(menu.options).some((option) => option.value === value);
   try {
-    localStorage.setItem('ri-theme', theme.value);
+    const saved = localStorage.getItem(key);
+    if (saved && valid(saved)) menu.value = saved;
   } catch {
-    /* Keep the choice in this tab. */
+    /* Storage is optional. */
   }
-};
+  function refresh() {
+    const system = menu.value === 'system';
+    const resolved = system
+      ? media.matches
+        ? 'midnight'
+        : 'daylight'
+      : menu.value;
+    apply(resolved);
+    menu.title = system
+      ? 'Following device · ' + (media.matches ? 'Dark' : 'Light')
+      : 'Appearance override · Choose System to follow your device';
+  }
+  menu.addEventListener('change', () => {
+    refresh();
+    try {
+      if (menu.value === 'system') localStorage.removeItem(key);
+      else localStorage.setItem(key, menu.value);
+    } catch {
+      /* Keep the choice for this page. */
+    }
+  });
+  media.addEventListener('change', () => {
+    if (menu.value === 'system') refresh();
+  });
+  refresh();
+}
+
+bindAppearance($('theme'), 'ri-theme', (theme) => {
+  document.documentElement.dataset.riTheme = theme;
+});
 
 function showDetails(open: boolean) {
   $('sidebar').hidden = !open;
