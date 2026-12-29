@@ -1,3 +1,4 @@
+import { checkEditor } from "./editor-browser.mjs";
 import { liveFixture } from "./live-browser.mjs";
 import { hosted } from "./hosted-browser.mjs";
 import { chromium } from "playwright";
@@ -144,6 +145,9 @@ try {
       .filter({ hasText: name })
       .waitFor({ state: "attached" });
   }
+  assert.equal(await g.isVisible("#sidebar"), false);
+  await g.click("#jump");
+  assert(await g.isVisible("#sidebar"));
   await add(h, g, "Addi");
   await add(h, g, "Scout", true);
   await add(g, h, "Reader", true);
@@ -240,6 +244,7 @@ try {
   await h.getByText("Just us.").waitFor();
   assert(!(await g.isVisible("#topics")) && !(await h.isVisible("#topics")));
   assert(!(await h.isVisible("#ask")) && !(await g.isVisible("#context")));
+  await checkEditor(h, g);
   assert.deepEqual(errors, []);
   console.log(
     "Two contexts passed. Consent, independent handoff, frozen text, attribution, mobile layout, close and revocation verified.",

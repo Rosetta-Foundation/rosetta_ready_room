@@ -1,3 +1,5 @@
+import { setRoom } from "./appearance.js";
+import { editor } from "./editor.js";
 import { discussion } from "./discussion.js";
 import { observeRoom } from "./updates.js";
 import { liveController } from "./live.js";
@@ -75,7 +77,8 @@ function stop(message) {
   $("choose").replaceChildren();
   $("add").reset();
   $("ask").textContent = "Ask";
-  $("text").value = "";
+  editor.clear();
+  setRoom(false);
   $("guest").value = "";
   $("subject").textContent = $("notice").textContent = "";
   $("count").textContent = $("expiry").textContent = "";
@@ -137,18 +140,21 @@ function lineView(line, number) {
     " · " + elapsed(line.gapMs) + (line.gapMs === null ? "" : " later"),
   );
   body.append(node("strong", speaker(line)), time);
-  if (line.through)
-    body.append(
-      node(
-        "p",
-        (line.automatic ? "Live reply to #" : "Reviewed #") +
-          (line.from ?? 1) +
-          "–" +
-          line.through +
-          (line.edited ? " · Edited by sender" : ""),
-      ),
+  if (line.through) {
+    const byline = node(
+      "p",
+      (line.automatic ? "Live reply to #" : "Reviewed #") +
+        (line.from ?? 1) +
+        "–" +
+        line.through +
+        (line.edited ? " · Edited by sender" : ""),
     );
-  body.append(render(line.text));
+    byline.className = "byline";
+    body.append(byline);
+  }
+  const content = render(line.text);
+  editor.attach(row, body, content, number, speaker(line));
+  body.append(content);
   if (line.role === "host" || line.role === "guest") {
     const receipt = node("span", "Saved to room");
     receipt.className = "receipt";
@@ -194,6 +200,7 @@ function display(room) {
   current = room;
   const active = room.status === "active",
     host = room.role === "host";
+  if (active && old?.status !== "active") setRoom(true);
   visible("chat", active);
   visible("entry", !active);
   visible("close", host && !!room.id);
@@ -300,11 +307,12 @@ function display(room) {
       : "Send a message to start.";
   const thread = $("thread");
   const follow =
-    thread.scrollHeight - thread.clientHeight - thread.scrollTop < 80;
+    thread.scrollHeight - thread.clientHeight - thread.scrollTop < 2;
   for (const line of room.lines.slice(old?.lines?.length ?? 0))
     thread.append(lineView(line, thread.childElementCount + 1));
   receipts(room, thread);
-  if (follow) thread.scrollTop = thread.scrollHeight;
+  if (follow && !editor.selecting() && !editor.composing())
+    thread.scrollTop = thread.scrollHeight;
   updateReview();
 }
 async function send(op, extra = {}) {
@@ -407,7 +415,10 @@ async function post(op, id) {
     retry = { request: crypto.randomUUID(), op, text, ...extras };
   if (await send(op, { ...retry, seen: selection?.seen })) {
     retry = null;
-    if ($(id).value === text) $(id).value = "";
+    if ($(id).value === text) {
+      if (id === "text") editor.clear();
+      else $(id).value = "";
+    }
     if (op === "share") dialog.close();
     else {
       $("text").focus();
@@ -417,7 +428,7 @@ async function post(op, id) {
 }
 $("composer").onsubmit = (e) => {
   e.preventDefault();
-  post("post", "text");
+  if (!editor.composing()) post("post", "text");
 };
 $("text").onkeydown = (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
@@ -483,9 +494,6 @@ $("copyId").onclick = async () => {
   } catch {
     $("notice").textContent = "Select the account ID and copy it manually.";
   }
-};
-$("jump").onclick = () => {
-  $("context").scrollIntoView({ block: "center" });
 };
 function describe(p) {
   return [

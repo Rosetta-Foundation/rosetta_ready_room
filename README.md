@@ -8,6 +8,8 @@ A private text pilot for a host and one guest. Each person can bring an assistan
 
 **[First Light · book discussions](docs/hosted-pilot.md#first-light-and-seven-questions)** · Bring a title and seven questions to a room. Each participant can keep a private bookmark.
 
+**[Reading and replying](docs/hosted-pilot.md#reading-and-replying)** · Choose an Institute theme, make room for the transcript and quote several passages in one reply.
+
 ## Try it locally
 
 Use Node 24 and Bun 1.3 or newer. Run `bun install --frozen-lockfile`. On macOS, double-click **Open local pilot.command**. Alternatively run `bun run start` and open the two private links in separate browser contexts. Both links are bearer credentials for a loopback simulation. Keep them on this machine. Closing the terminal stops the local process.
